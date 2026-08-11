@@ -210,6 +210,9 @@ class DAttentionBaseline(nn.Module):
         else:
             self.rpe_table = None
 
+        # ---- parche local (Deform-CAM): flag de debug para capturar atencion ----
+        self.debug = False
+
     @torch.no_grad()
     def _get_ref_points(self, H_key, W_key, B, dtype, device):
 
@@ -299,6 +302,11 @@ class DAttentionBaseline(nn.Module):
         if self.use_pe and self.dwc_pe:
             out = out + residual_lepe
         out = out.reshape(B, C, H, W)
+
+        # ---- parche local (Deform-CAM): guardar atencion y posiciones ----
+        if self.debug:
+            self._last_attn = attn.detach()
+            self._last_pos = pos.detach()
 
         y = self.proj_drop(self.proj_out(out))
 
