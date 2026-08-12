@@ -1,0 +1,40 @@
+# Multi-tarea: DAT-Tiny (clasificacion heredada) + FPN (segmentacion de lesiones)
+# Entrenamiento conjunto con Focal (clasif) + Dice (seg) sobre pseudo-mascaras
+# generadas con Deform-CAM + CRF.
+run_name: dat_tiny_multitask
+seed: 42
+
+data:
+  train_csv: data/splits/eyepacs_train_pseudomasks.csv
+  val_csv: data/splits/eyepacs_val.csv
+  img_dir: data/processed/eyepacs_512
+  img_ext: .jpg
+  img_size: 512
+  subset_train: 0
+  subset_val: 0
+  num_workers: 8
+
+model:
+  name: dat_tiny
+  num_classes: 5
+
+loss:
+  name: focal
+  gamma: 2.0
+  alpha: null
+
+multitask:
+  cls_checkpoint: checkpoints/dat_tiny_512/best.pt
+  mask_dir: data/pseudomasks/eyepacs_512
+  seg_weight: 1.0
+
+train:
+  epochs: 15
+  batch_size: 4
+  grad_accum: 8            # batch efectivo 32
+  lr: 2.0e-4
+  head_lr_mult: 10
+  weight_decay: 1.0e-4
+  warmup_epochs: 1
+  amp: true
+  early_stop_patience: 5

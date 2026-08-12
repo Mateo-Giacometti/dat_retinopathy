@@ -40,14 +40,24 @@ def main():
     ckpt = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
     cfg = ckpt['config']
     img_size = cfg['data']['img_size']
-    cfg['model']['img_size'] = img_size
-
-    from src.models import build_model
-    model = build_model({**cfg['model'], 'pretrained': None})
-    model.load_state_dict(ckpt['model'])
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    model = model.to(device)
-    print(f'checkpoint: {args.checkpoint} (epoch {ckpt.get("epoch")}, QWK {ckpt.get("qwk"):.4f})')
+
+    if 'multitask' in cfg:
+        # checkpoint multi-tarea: evaluar la rama de clasificacion
+        from src.models.multitask import DATMultiTask
+        model = DATMultiTask(cls_checkpoint=cfg['multitask']['cls_checkpoint'])
+        model.load_state_dict(ckpt['model'])
+        model = model.classifier.to(device)
+        tag = 'multi-tarea (clasificacion)'
+    else:
+        cfg['model']['img_size'] = img_size
+        from src.models import build_model
+        model = build_model({**cfg['model'], 'pretrained': None})
+        model.load_state_dict(ckpt['model'])
+        model = model.to(device)
+        tag = 'clasificacion'
+    print(f'checkpoint: {args.checkpoint} ({tag}) '
+          f'(epoch {ckpt.get("epoch")}, QWK {ckpt.get("qwk"):.4f})')
 
     # normalizar nombres de columnas a (image, level) para DRDataset
     import pandas as pd
@@ -56,6 +66,7 @@ def main():
 
     ds = DRDataset.__new__(DRDataset)  # construccion manual para no reescribir el CSV
     ds.df, ds.img_dir, ds.img_ext = df, args.img_dir, args.img_ext
+    ds.mask_dir, ds.mask_ext = None, '.png'
     ds.transform = get_val_transforms(img_size)
     loader = DataLoader(ds, batch_size=args.batch_size, shuffle=False,
                         num_workers=args.num_workers, pin_memory=True)

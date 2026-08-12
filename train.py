@@ -1,8 +1,13 @@
 """Entrenamiento del clasificador de RD (DAT-Tiny por defecto).
 
+Modo multi-tarea (config con seccion `multitask`):
+    - backbone DAT + head de clasificacion heredados de un checkpoint
+    - cabeza FPN aleatoria + loss conjunta Focal + Dice sobre pseudo-mascaras
+
 Uso:
     python train.py --config configs/dat_tiny_smoke.yaml
     python train.py --config configs/dat_tiny_512.yaml
+    python train.py --config configs/dat_tiny_multitask.yaml
 """
 import argparse
 import math
@@ -20,18 +25,24 @@ from src.data.dataset import DRDataset
 from src.data.transforms import get_train_transforms, get_val_transforms
 from src.engine import evaluate, train_one_epoch
 from src.models import build_model
-from src.models.losses import FocalLoss, class_inverse_freq_alpha
+from src.models.losses import DiceLoss, FocalLoss, class_inverse_freq_alpha
+from src.models.multitask import DATMultiTask
 from src.utils import (copy_config, get_logger, save_checkpoint, save_metrics,
                        set_seed)
 
 
 def build_optimizer(model, lr, head_lr_mult, weight_decay):
-    """LR discriminativo: la head nueva (cls_head) aprende mas rapido."""
+    """LR discriminativo: heads nuevas (cls_head / FPN) aprenden mas rapido.
+
+    OJO: en el modelo multi-tarea los parametros del backbone estan anidados
+    bajo `classifier.backbone.*`; el match debe ser por el nombre EXACTO de la
+    head (cls_head / fpn), no por 'classifier' (que matchearia todo).
+    """
     head_params, backbone_params = [], []
     for name, p in model.named_parameters():
         if not p.requires_grad:
             continue
-        if 'cls_head' in name or 'classifier' in name:
+        if 'cls_head' in name or name.startswith('fpn'):
             head_params.append(p)
         else:
             backbone_params.append(p)
@@ -66,9 +77,8 @@ def main():
     tb_dir = os.path.join('runs', run_name)
     os.makedirs(out_dir, exist_ok=True)
 
-    # img_size unico: data manda, se inyecta en model
     img_size = cfg['data']['img_size']
-    cfg['model']['img_size'] = img_size
+    multitask = cfg.get('multitask')
 
     # ---------------- datasets ----------------
     train_ds = DRDataset(
@@ -76,12 +86,14 @@ def main():
         transform=get_train_transforms(img_size),
         img_ext=cfg['data'].get('img_ext', '.jpg'),
         subset=cfg['data'].get('subset_train', 0), seed=cfg.get('seed', 42),
+        mask_dir=multitask.get('mask_dir') if multitask else None,
     )
     val_ds = DRDataset(
         cfg['data']['val_csv'], cfg['data']['img_dir'],
         transform=get_val_transforms(img_size),
         img_ext=cfg['data'].get('img_ext', '.jpg'),
         subset=cfg['data'].get('subset_val', 0), seed=cfg.get('seed', 42),
+        mask_dir=multitask.get('mask_dir') if multitask else None,
     )
     tcfg = cfg['train']
     train_loader = DataLoader(
@@ -95,19 +107,25 @@ def main():
         persistent_workers=True,
     )
     logger.info(f'train: {len(train_ds)} imgs | val: {len(val_ds)} imgs | '
-                f'img_size: {img_size} | device: {device}')
+                f'img_size: {img_size} | device: {device} | multitask: {bool(multitask)}')
 
     # ---------------- modelo / loss / optim ----------------
-    model = build_model(cfg['model']).to(device)
+    if multitask:
+        model = DATMultiTask(cls_checkpoint=multitask['cls_checkpoint']).to(device)
+    else:
+        cfg['model']['img_size'] = img_size
+        model = build_model(cfg['model']).to(device)
     n_params = sum(p.numel() for p in model.parameters()) / 1e6
-    logger.info(f'modelo: {cfg["model"]["name"]} ({n_params:.1f}M params)')
+    logger.info(f'modelo: {n_params:.1f}M params')
 
     alpha = cfg['loss'].get('alpha')
     if alpha == 'inv_freq':
         train_levels = pd.read_csv(cfg['data']['train_csv'])['level']
-        alpha = class_inverse_freq_alpha(train_levels, cfg['model'].get('num_classes', 5))
+        alpha = class_inverse_freq_alpha(train_levels, 5)
         logger.info(f'focal alpha (inv_freq): {alpha.tolist()}')
     criterion = FocalLoss(gamma=cfg['loss'].get('gamma', 2.0), alpha=alpha)
+    dice_criterion = DiceLoss() if multitask else None
+    seg_weight = multitask.get('seg_weight', 1.0) if multitask else 0.0
 
     optimizer = build_optimizer(model, tcfg['lr'], tcfg.get('head_lr_mult', 10),
                                 tcfg.get('weight_decay', 1e-4))
@@ -132,22 +150,28 @@ def main():
             scheduler=scheduler, accum_steps=tcfg.get('grad_accum', 1),
             amp=tcfg.get('amp', True), epoch=epoch,
             num_epochs=tcfg['epochs'], logger=logger,
+            dice_criterion=dice_criterion, seg_weight=seg_weight,
         )
         val_metrics = evaluate(model, val_loader, device,
-                               amp=tcfg.get('amp', True), desc=f'epoch {epoch + 1} [val]')
+                               amp=tcfg.get('amp', True),
+                               desc=f'epoch {epoch + 1} [val]')
         dt = time.time() - t0
 
         qwk, auc = val_metrics['qwk'], val_metrics['auc_macro']
-        logger.info(
-            f'epoch {epoch + 1}/{tcfg["epochs"]} ({dt / 60:.1f} min) | '
-            f'loss {train_loss:.4f} | val QWK {qwk:.4f} | AUC {auc:.4f} | '
-            f'AUC ref {val_metrics["auc_referable"]:.4f} | acc {val_metrics["accuracy"]:.4f}'
-        )
+        log_line = (f'epoch {epoch + 1}/{tcfg["epochs"]} ({dt / 60:.1f} min) | '
+                    f'loss {train_loss:.4f} | val QWK {qwk:.4f} | AUC {auc:.4f} | '
+                    f'AUC ref {val_metrics["auc_referable"]:.4f} | acc {val_metrics["accuracy"]:.4f}')
+        if 'dice_seg' in val_metrics:
+            log_line += f' | Dice seg {val_metrics["dice_seg"]:.4f}'
+        logger.info(log_line)
+
         writer.add_scalar('train/loss', train_loss, epoch)
         writer.add_scalar('val/qwk', qwk, epoch)
         writer.add_scalar('val/auc_macro', auc, epoch)
         writer.add_scalar('val/auc_referable', val_metrics['auc_referable'], epoch)
         writer.add_scalar('val/accuracy', val_metrics['accuracy'], epoch)
+        if 'dice_seg' in val_metrics:
+            writer.add_scalar('val/dice_seg', val_metrics['dice_seg'], epoch)
         writer.add_scalar('lr', optimizer.param_groups[0]['lr'], epoch)
 
         if qwk > best_qwk:
@@ -169,7 +193,6 @@ def main():
 
     writer.close()
 
-    # metrics.json sin arrays pesados
     final = {k: v for k, v in (best_metrics or {}).items()
              if k not in ('y_true', 'y_prob')}
     final['best_qwk'] = best_qwk

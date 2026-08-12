@@ -36,3 +36,20 @@ def class_inverse_freq_alpha(train_csv_col, num_classes: int = 5) -> torch.Tenso
     inv = 1.0 / counts
     inv = inv / inv.mean()
     return torch.tensor(inv, dtype=torch.float32)
+
+
+class DiceLoss(nn.Module):
+    """Soft Dice Loss binario (1 - 2|P∩G|/(|P|+|G|)) con suavizado."""
+
+    def __init__(self, smooth: float = 1.0):
+        super().__init__()
+        self.smooth = smooth
+
+    def forward(self, seg_logits: torch.Tensor,
+                seg_targets: torch.Tensor) -> torch.Tensor:
+        p = torch.sigmoid(seg_logits).flatten(1)
+        t = seg_targets.float().flatten(1)
+        inter = (p * t).sum(1)
+        denom = p.sum(1) + t.sum(1)
+        dice = (2.0 * inter + self.smooth) / (denom + self.smooth)
+        return 1.0 - dice.mean()
