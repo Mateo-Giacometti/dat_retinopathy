@@ -10,18 +10,21 @@ import torch.nn.functional as F
 
 
 class FPNHead(nn.Module):
-    def __init__(self, in_channels=(96, 192, 384, 768), fpn_channels: int = 128):
+    def __init__(self, in_channels=(96, 192, 384, 768), fpn_channels: int = 128,
+                 n_classes: int = 5):
+        """FPN ligero. n_classes: 1=binario, 5=multi-clase (bg + 4 lesiones)."""
         super().__init__()
+        self.n_classes = n_classes
         self.laterals = nn.ModuleList(
             [nn.Conv2d(c, fpn_channels, 1) for c in in_channels]
         )
         self.smooth = nn.ModuleList(
-            [nn.Conv2d(fpn_channels, fpn_channels, 3, 1, 1) for _ in range(4)]
+            [nn.Conv2d(fpn_channels, fpn_channels, 3, 1, 1) for _ in range(len(in_channels))]
         )
         self.head = nn.Sequential(
             nn.Conv2d(fpn_channels, fpn_channels, 3, 1, 1),
             nn.ReLU(inplace=True),
-            nn.Conv2d(fpn_channels, 1, 1),
+            nn.Conv2d(fpn_channels, n_classes if n_classes > 1 else 1, 1),
         )
 
     def forward(self, feats):

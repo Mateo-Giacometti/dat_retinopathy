@@ -39,17 +39,63 @@ def class_inverse_freq_alpha(train_csv_col, num_classes: int = 5) -> torch.Tenso
 
 
 class DiceLoss(nn.Module):
-    """Soft Dice Loss binario (1 - 2|P∩G|/(|P|+|G|)) con suavizado."""
+    """Soft Dice Loss.
 
-    def __init__(self, smooth: float = 1.0):
+    - Binario (C=1):   seg_logits [B,1,H,W], targets [B,H,W] uint8.
+    - Multi-clase (C>1): seg_logits [B,C,H,W], targets [B,H,W] long -> one-hot.
+    """
+
+    def __init__(self, smooth: float = 1.0, mode: str = 'binary'):
         super().__init__()
         self.smooth = smooth
+        self.mode = mode  # 'binary' | 'multiclass'
 
     def forward(self, seg_logits: torch.Tensor,
                 seg_targets: torch.Tensor) -> torch.Tensor:
-        p = torch.sigmoid(seg_logits).flatten(1)
-        t = seg_targets.float().flatten(1)
-        inter = (p * t).sum(1)
-        denom = p.sum(1) + t.sum(1)
+        if self.mode == 'binary':
+            # seg_logits [B,1,H,W], targets [B,H,W]
+            p = torch.sigmoid(seg_logits).flatten(1)
+            t = seg_targets.float().flatten(1)
+            inter = (p * t).sum(1)
+            denom = p.sum(1) + t.sum(1)
+            dice = (2.0 * inter + self.smooth) / (denom + self.smooth)
+            return 1.0 - dice.mean()
+
+        # multiclass: seg_logits [B,C,H,W], targets [B,H,W] long
+        C = seg_logits.shape[1]
+        p = torch.softmax(seg_logits, dim=1)  # [B,C,H,W]
+        # ignorar fondo (0) si se quiere, pero por ahora promediar todas las clases
+        # one-hot
+        t = F.one_hot(seg_targets.long(), num_classes=C).permute(0, 3, 1, 2).float()
+        p = p.flatten(2)  # [B,C,N]
+        t = t.flatten(2)
+        inter = (p * t).sum(2)
+        denom = p.sum(2) + t.sum(2)
         dice = (2.0 * inter + self.smooth) / (denom + self.smooth)
         return 1.0 - dice.mean()
+
+
+class FocalDiceLoss(nn.Module):
+    """Combinacion Focal (multiclass) + Dice. Pesos: 0.4 Focal + 0.6 Dice
+    (proporcion de Multi-Resolution Feature Stem, 2026)."""
+
+    def __init__(self, gamma: float = 2.0, dice_weight: float = 0.6,
+                 focal_weight: float = 0.4, n_classes: int = 5):
+        super().__init__()
+        self.dice = DiceLoss(mode='multiclass' if n_classes > 1 else 'binary')
+        self.dice_weight = dice_weight
+        self.focal_weight = focal_weight
+        self.gamma = gamma
+        self.n_classes = n_classes
+
+    def forward(self, seg_logits, seg_targets):
+        dice = self.dice(seg_logits, seg_targets)
+        # focal multiclass
+        if self.n_classes > 1:
+            ce = F.cross_entropy(seg_logits, seg_targets.long(), reduction='none')
+        else:
+            ce = F.binary_cross_entropy_with_logits(seg_logits[:, 0], seg_targets.float(),
+                                                    reduction='none')
+        pt = torch.exp(-ce)
+        focal = ((1 - pt) ** self.gamma * ce).mean()
+        return self.dice_weight * dice + self.focal_weight * focal

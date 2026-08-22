@@ -1,0 +1,26 @@
+# Segmentador por parches — Encoder EfficientNet-B2 (fallback probado, SMP SOTA)
+# E3 del arbol de decision: fallback si DAT no captura microlesiones
+run_name: seg_efficientnet_patch
+seed: 42
+data:
+  seg_root: data/processed/seg_fullres
+  patch_size: 256
+  patches_per_image: 12
+  lesion_prob: 0.70
+  num_workers: 8
+model:
+  encoder: efficientnet_b2    # timm EfficientNet-B2 features_only (24,48,120,352)
+  n_classes: 5
+  fpn_channels: 128
+train:
+  epochs: 40
+  batch_size: 16
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  warmup_epochs: 2
+  amp: true
+  early_stop_patience: 8
+  grad_clip: 1.0
+  dice_weight: 0.6
+  focal_weight: 0.4
+  focal_gamma: 2.0

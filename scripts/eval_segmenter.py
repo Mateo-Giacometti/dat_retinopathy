@@ -1,0 +1,164 @@
+"""Evaluacion sliding-window para segmentacion por parches.
+
+Reconstruye el mapa full-res promediando ventanas solapadas y computa
+Dice/IoU/AUPR por clase (MA, HE, EX, SE) y global (mDice).
+
+Uso:
+    python scripts/eval_segmenter.py --checkpoint checkpoints/seg_dat/best.pt \
+        --split test --patch-size 256 --stride 128
+"""
+import argparse
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+import torch
+import torch.nn.functional as F
+from tqdm import tqdm
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from src.models.segmenter import Segmenter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NAMES = ['bg', 'MA', 'HE', 'EX', 'SE']
+
+
+def sliding_window_predict(model, img, patch_size=256, stride=128, device='cuda'):
+    """Promedia predicciones softmax de ventanas solapadas. Retorna [C, H, W] probs."""
+    H, W = img.shape[:2]
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+    # acumular probs y conteos
+    n_classes = 5
+    accum = np.zeros((n_classes, H, W), dtype='float32')
+    count = np.zeros((H, W), dtype='float32')
+
+    ys = list(range(0, H - patch_size + 1, stride))
+    xs = list(range(0, W - patch_size + 1, stride))
+    if ys[-1] != H - patch_size:
+        ys.append(H - patch_size)
+    if xs[-1] != W - patch_size:
+        xs.append(W - patch_size)
+
+    model.eval()
+    with torch.no_grad():
+        for y0 in ys:
+            for x0 in xs:
+                patch = img[y0:y0 + patch_size, x0:x0 + patch_size]
+                patch = (patch.astype('float32') / 255.0 - mean) / std
+                x = torch.from_numpy(patch).permute(2, 0, 1).unsqueeze(0).to(device)
+                with torch.autocast('cuda', dtype=torch.bfloat16):
+                    logits = model(x)  # [1, 5, 256, 256]
+                probs = F.softmax(logits.float(), dim=1)[0].cpu().numpy()
+                accum[:, y0:y0 + patch_size, x0:x0 + patch_size] += probs
+                count[y0:y0 + patch_size, x0:x0 + patch_size] += 1
+
+    count = np.maximum(count, 1)
+    return accum / count  # [C, H, W]
+
+
+def dice_iou_aupr(pred, gt, prob=None):
+    """pred, gt: [H,W] bool. prob: [H,W] float para AUPR."""
+    inter = (pred & gt).sum()
+    dice = 2 * inter / (pred.sum() + gt.sum() + 1e-8) if (pred.sum() + gt.sum()) > 0 else (1.0 if not gt.any() and not pred.any() else 0.0)
+    union = (pred | gt).sum()
+    iou = inter / (union + 1e-8) if union > 0 else (1.0 if not gt.any() and not pred.any() else 0.0)
+    aupr = 0.0
+    if prob is not None and gt.any():
+        from sklearn.metrics import average_precision_score
+        try:
+            aupr = average_precision_score(gt.ravel(), prob.ravel())
+        except Exception:
+            aupr = 0.0
+    return dice, iou, aupr
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--checkpoint', required=True)
+    ap.add_argument('--split', default='test', choices=['train', 'test'])
+    ap.add_argument('--patch-size', type=int, default=256)
+    ap.add_argument('--stride', type=int, default=128)
+    ap.add_argument('--out', default=None)
+    args = ap.parse_args()
+
+    ckpt = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
+    cfg = ckpt['config']
+    device = 'cuda'
+
+    model = Segmenter(
+        encoder=cfg['model']['encoder'],
+        n_classes=cfg['model'].get('n_classes', 5),
+        fpn_channels=cfg['model'].get('fpn_channels', 128),
+    ).to(device)
+    model.load_state_dict(ckpt['model'])
+    model.eval()
+
+    results = {n: {'dice': [], 'iou': [], 'aupr': []} for n in NAMES[1:]}
+    results['mean'] = {'dice': [], 'iou': [], 'aupr': []}
+
+    # iterar imagenes full-res
+    seg_root = os.path.join(ROOT, 'data/processed/seg_fullres')
+    for ds in ('ddr', 'idrid'):
+        img_dir = os.path.join(seg_root, ds, args.split, 'images')
+        mask_dir = os.path.join(seg_root, ds, args.split, 'masks')
+        if not os.path.isdir(img_dir):
+            continue
+        for f in tqdm(sorted(os.listdir(img_dir)), desc=f'eval {ds}/{args.split}'):
+            name = f[:-4]
+            img = cv2.imread(os.path.join(img_dir, f))
+            if img is None:
+                continue
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+            probs = sliding_window_predict(model, img, args.patch_size, args.stride, device)
+            pred = probs.argmax(0)  # [H,W] 0..4
+
+            gt_arr = np.load(os.path.join(mask_dir, f'{name}.npy'))  # (4, H, W)
+            # gt_arr ya esta en el mismo crop que img (full-res), pero probs es
+            # sobre el crop. Si H,W difieren por 1px de redondeo, hacer resize nearest
+            if gt_arr.shape[1] != probs.shape[1] or gt_arr.shape[2] != probs.shape[2]:
+                gt_resized = np.stack([
+                    cv2.resize(gt_arr[c].astype('uint8'),
+                               (probs.shape[2], probs.shape[1]),
+                               interpolation=cv2.INTER_NEAREST).astype(bool)
+                    for c in range(4)
+                ])
+            else:
+                gt_resized = gt_arr.astype(bool)
+
+            for c, lesion in enumerate(NAMES[1:], start=1):
+                gt_c = gt_resized[c - 1]
+                pred_c = (pred == c)
+                prob_c = probs[c]
+                d, i, a = dice_iou_aupr(pred_c, gt_c, prob_c)
+                results[lesion]['dice'].append(d)
+                results[lesion]['iou'].append(i)
+                results[lesion]['aupr'].append(a)
+
+    # promedios
+    for k in list(results.keys()):
+        if k == 'mean':
+            continue
+        for m in ('dice', 'iou', 'aupr'):
+            results['mean'][m].append(np.mean(results[k][m]))
+
+    for lesion in NAMES[1:] + ['mean']:
+        d = np.mean(results[lesion]['dice'])
+        i = np.mean(results[lesion]['iou'])
+        a = np.mean(results[lesion]['aupr'])
+        print(f'{lesion:6s} | Dice {d:.4f} | IoU {i:.4f} | AUPR {a:.4f}')
+
+    out = args.out or os.path.join(os.path.dirname(args.checkpoint),
+                                   f'eval_{args.split}.json')
+    with open(out, 'w') as f:
+        json.dump({k: {m: float(np.mean(v[m])) for m in ('dice', 'iou', 'aupr')}
+                   for k, v in results.items()}, f, indent=2)
+    print(f'guardado en {out}')
+
+
+if __name__ == '__main__':
+    main()

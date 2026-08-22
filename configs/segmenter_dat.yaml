@@ -1,0 +1,27 @@
+# Segmentador por parches — Encoder DAT-Tiny (tesis, single-model ideal)
+# E1 del arbol de decision: backbone DAT (ImageNet), FPN entrenable en parches 256
+run_name: seg_dat_patch
+seed: 42
+data:
+  seg_root: data/processed/seg_fullres   # ddr/{train,test} + idrid/{train,test}
+  patch_size: 256
+  patches_per_image: 12   # 8 centrados en lesion + 4 aleatorios (ratio 0.7)
+  lesion_prob: 0.70
+  num_workers: 8
+model:
+  encoder: dat_tiny           # DATExtractor + FPNHead
+  n_classes: 5                # bg, MA, HE, EX, SE
+  fpn_channels: 128
+  dat_pretrained: checkpoints/pretrained/dat_tiny_in1k_224.pth
+train:
+  epochs: 40
+  batch_size: 16
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  warmup_epochs: 2
+  amp: true
+  early_stop_patience: 8
+  grad_clip: 1.0
+  dice_weight: 0.6
+  focal_weight: 0.4
+  focal_gamma: 2.0
