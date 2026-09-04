@@ -61,7 +61,12 @@ def main():
         dc = DeformCAM(model, grid_size=128)
     else:
         mt = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
-        model = DATMultiTask(cls_checkpoint=mt['config']['multitask']['cls_checkpoint'])
+        # joint_real guarda model.cls_checkpoint, multitask guarda multitask.cls_checkpoint
+        try:
+            cls_ckpt = mt['config']['multitask']['cls_checkpoint']
+        except KeyError:
+            cls_ckpt = mt['config']['model']['cls_checkpoint']
+        model = DATMultiTask(cls_checkpoint=cls_ckpt)
         model.load_state_dict(mt['model'])
         model.cuda().eval()
 
