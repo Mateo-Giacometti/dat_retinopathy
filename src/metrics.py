@@ -3,6 +3,36 @@ import numpy as np
 from sklearn.metrics import cohen_kappa_score, confusion_matrix, roc_auc_score
 
 
+def _ece_brier(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 15):
+    """ECE y Brier + datos para reliability diagram (top-1)."""
+    conf = y_prob.max(axis=1)
+    pred = y_prob.argmax(axis=1)
+    acc = (pred == y_true).astype(float)
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    bin_acc, bin_conf, bin_count = [], [], []
+    for i in range(n_bins):
+        m = (conf > bins[i]) & (conf <= bins[i + 1]) if i > 0 else (conf >= bins[i]) & (conf <= bins[i + 1])
+        cnt = int(m.sum())
+        bin_count.append(cnt)
+        if cnt == 0:
+            bin_acc.append(float('nan'))
+            bin_conf.append(float('nan'))
+        else:
+            bin_acc.append(float(acc[m].mean()))
+            bin_conf.append(float(conf[m].mean()))
+            ece += abs(bin_acc[-1] - bin_conf[-1]) * cnt / len(y_true)
+    brier = float(np.mean(np.sum((y_prob - np.eye(y_prob.shape[1])[y_true]) ** 2, axis=1)))
+    return {
+        'ece': float(ece),
+        'brier': float(brier),
+        'bin_acc': bin_acc,
+        'bin_conf': bin_conf,
+        'bin_count': bin_count,
+        'bin_edges': bins.tolist(),
+    }
+
+
 def compute_metrics(y_true: np.ndarray, y_prob: np.ndarray, num_classes: int = 5) -> dict:
     """y_true: [N] ints, y_prob: [N, C] probabilidades."""
     y_pred = y_prob.argmax(axis=1)
@@ -10,6 +40,7 @@ def compute_metrics(y_true: np.ndarray, y_prob: np.ndarray, num_classes: int = 5
 
     out['qwk'] = float(cohen_kappa_score(y_true, y_pred, weights='quadratic'))
     out['accuracy'] = float((y_pred == y_true).mean())
+    out.update(_ece_brier(y_true, y_prob))
 
     # AUC one-vs-rest por clase y macro (robusto a clases ausentes en el subset)
     aucs = []

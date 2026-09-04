@@ -56,6 +56,12 @@ def main():
         model.load_state_dict(ckpt['model'])
         model = model.to(device)
         tag = 'clasificacion'
+    # aplicar temperature scaling si el checkpoint esta calibrado
+    if 'temperature' in ckpt:
+        T = float(ckpt['temperature'])
+        _orig_forward = model.forward
+        model.forward = lambda x, _f=_orig_forward, _T=T: _f(x) / _T
+        tag += f' (T={T:.3f})'
     print(f'checkpoint: {args.checkpoint} ({tag}) '
           f'(epoch {ckpt.get("epoch")}, QWK {ckpt.get("qwk"):.4f})')
 
@@ -82,6 +88,17 @@ def main():
     print(f'AUC referible:   {metrics["auc_referable"]:.4f}')
     print(f'Sens por clase:  {np.round(metrics["sensitivity_per_class"], 4).tolist()}')
     print(f'Spec por clase:  {np.round(metrics["specificity_per_class"], 4).tolist()}')
+    print(f'ECE (15 bins):   {metrics.get("ece", float("nan")):.4f}  |  Brier: {metrics.get("brier", float("nan")):.4f}')
+
+    # diagrama de confiabilidad (reliability diagram)
+    try:
+        from src.xai.calibration import plot_reliability
+        fig2 = plot_reliability(metrics)
+        fig2.savefig(os.path.join(out_dir, f'reliability_{tag}.png'), dpi=150)
+        plt.close(fig2)
+        print(f'reliability_{tag}.png OK (ECE {metrics["ece"]:.4f})')
+    except Exception as e:
+        print(f'reliability plot skip: {e}')
 
     # matriz de confusion
     cm = np.array(metrics['confusion_matrix'])

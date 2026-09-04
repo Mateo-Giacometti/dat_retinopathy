@@ -1,0 +1,97 @@
+# Registro de experimentos — DAT Retinopathy
+
+> **Última actualización**: 2025-09-03 — HPO-Seg EfficientNet-B2 finalizado (15/15 trials, best mDice 0.3816)
+
+---
+
+## Clasificación — 5 grados (EyePACS 35k)
+
+| # | Fecha | Config | Loss | lr | gamma | alpha | QWK val | QWK APTOS | QWK Messidor | ECE (val) | Nota |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| C0 | 08-10 | `dat_tiny_512.yaml` baseline | Focal | 3.0e-4 | 2.0 | none | **0.8241** | 0.8841 | 0.8243 | 0.160 | **Best clasificador** |
+| C-HPO-00 | 09-02 | hpo s1 t0 | Focal | 1.83e-4 | 2.45 | none | 0.7725 | — | — | — | Subset 20% |
+| C-HPO-01 | 09-02 | hpo s1 t1 | Focal | 3.13e-4 | 1.52 | none | 0.7631 | — | — | — |
+| C-HPO-02 | 09-02 | hpo s1 t2 | Focal | 2.00e-4 | 1.79 | none | 0.7597 | — | — |
+| C-HPO-03 | 09-02 | hpo s1 t3 | Focal | 2.29e-4 | 2.09 | inv_freq | 0.5257 | — | — | **Pruned** — inv_freq empeora |
+| **C-HPO-04** | 09-02 | **hpo s1 t4** | Focal | **1.63e-4** | **1.60** | **none** | **0.7804** | — | — | **Mejor Stage1** |
+| C-HPO-05..11 | 09-02..03 | hpo s1 t5-11 | Focal | — | — | inv_freq/none | 0.42-0.74 | — | — | 7 pruned |
+| C-HPO-12 | 09-03 | hpo s1 t12 | Focal | 1.41e-4 | 2.04 | none | 0.7733 | — | — | 2º mejor |
+| C-HPO-FULL | 09-03 | `hpo_best_full.yaml` (top-1 Stage1 en full) | Focal | 1.63e-4 | 1.60 | none | **0.7947** | — | — | Full 20ep, early stop ep4 — **peor que C0** |
+| C-CAL | 09-02 | `best.pt` + T=0.599 | — | — | — | — | 0.8241 | — | — | **0.030** | Calibrado (vs 0.160) |
+
+**Conclusión Clasificación**: HPO-Clas Stage1 (15 trials, 14h) no superó el baseline. Patrón: `alpha=inv_freq` siempre podado, `head_lr_mult=20` domina. Baseline `dat_tiny_512.yaml` (lr 3e-4, gamma 2.0) se mantiene como final.
+
+### Calibración — detalle
+
+| Dataset | ECE antes | ECE después (T=0.599) | Brier antes→después | QWK |
+|---|---|---|---|---|
+| EyePACS val | 0.160 | **0.030** | 0.269→0.227 | 0.824 |
+| APTOS | 0.134 | 0.130 | 0.436→0.448 | 0.884 |
+| Messidor-2 | 0.138 | **0.032** | 0.358→0.328 | 0.824 |
+
+T ajustado en EyePACS val con LBFGS sobre NLL. APTOS mejora marginal (domain shift), Messidor mejora fuerte.
+
+---
+
+## Segmentación — lesiones (MA, HE, EX, SE)
+
+| # | Fecha | Método | Datos | Loss | mDice (val) | mDice test | Nota |
+|---|---|---|---|---|---|---|---|
+| S0 | 08-11 | Deform-CAM crudo (sin entrenar) | — | — | — | 0.022 | Baseline |
+| S1 | 08-11 | DAT+FPN multi-tarea, pseudo-máscaras WSL (512²) | EyePACS 6.4k pseudo | Focal+Dice(1.0) | — | 0.127 | Multi-tarea QWK 0.817 |
+| S2 | 08-11 | FPN fine-tune DDR, backbone congelado | DDR 383 real | Dice | 0.135 | 0.135 | Plateau |
+| S3 | 08-24 | **Patch EfficientNet-B2 + FPN** | seg_fullres 437 (256², Focal+Dice 0.6/0.4) | FocalDice | **0.3765** | **0.431** | **SOTA, 3.3×** |
+| S4 | 08-24 | Patch DAT-Tiny + FPN | idem | FocalDice | 0.3767 | 0.348 | Empatado en val, peor en test |
+| S5 | 08-24 | Patch EffNet + recall 0.5 | idem + recall | FocalDice+Recall | 0.1267 | 0.128 | No mejora |
+
+**Por lesión (EfficientNet, test 252 imgs, stride 128)**:
+
+| Lesión | Dice | IoU | AUPR |
+|---|---|---|---|
+| MA | 0.252 | 0.195 | 0.181 |
+| HE | 0.381 | 0.274 | 0.382 |
+| EX | 0.497 | 0.387 | 0.491 |
+| SE | 0.594 | 0.574 | 0.093 |
+
+**HPO-Seg EfficientNet-B2 — Finalizado (15/15 trials, ~7h, 3 pruned)**:
+
+| # | mDice val | lr | dice_weight | lesion_prob | patches | gamma |
+|---|---|---|---|---|---|---|
+| **12** | **0.3816** | 1.01e-4 | 0.649 | 0.735 | 16 | 1.5 |
+| 9 | 0.3809 | 1.01e-4 | 0.663 | 0.741 | 12 | 1.5 |
+| 4 | 0.3791 | 1.11e-4 | 0.690 | 0.793 | 8 | 1.5 |
+
+Mejora vs baseline (0.3765): **+0.005 (+1.3%) — marginal**. El salto real fue 0.13→0.43 con el cambio a parches, no con HPO. Study `hpo_seg_efficientnet_b2` en `hpo_seg_efficientnet_b2.db` (ranking en `checkpoints/hpo_seg_efficientnet_b2_ranking.json`).
+
+**S-HPO-DAT — No ejecutado (ver análisis abajo)**.
+
+---
+
+## Explicabilidad — Deform-CAM
+
+| Método | Pointing Game | Energy PG | Tipo |
+|---|---|---|---|
+| Deform-CAM `density_cam` | **0.432** (0.491 en RD≥1) | **0.174** (0.184) | nativo |
+| Integrated Gradients | 0.741 | 0.137 | post-hoc |
+| Grad-CAM++ | 0.198 | 0.075 | post-hoc |
+| `density` (sin CAM) | 0.000 | 0.062 | nativo sin clase |
+
+---
+
+## Análisis HPO-Seg DAT — ¿Conviene ejecutarlo?
+
+**No.** EfficientNet-B2 ya es superior (test 0.43 vs DAT 0.35; val 0.3765 vs 0.3767 empatados pero DAT generaliza peor). HPO-Seg EfficientNet solo dio +0.005, por lo que HPO DAT —partiendo más bajo— llegaría a ~0.38 val / ~0.36 test, sin superar a EfficientNet. Costo 45h para ganancia marginal. Recomendación: **cerrar HPO** y destinar GPU a integración final (calibración de los mejores + ONNX + docs). La ablación DAT vs EfficientNet ya está documentada sin HPO.
+
+## Comandos de reproducibilidad
+
+```bash
+# HPO-Seg EfficientNet (ya finalizado, 15/15)
+python -c "import optuna; s=optuna.load_study(study_name='hpo_seg_efficientnet_b2', storage='sqlite:///hpo_seg_efficientnet_b2.db'); print(len(s.trials), s.best_value, s.best_params)"
+
+# Calibración
+python scripts/calibrate.py --checkpoint checkpoints/dat_tiny_512/best.pt --csv data/splits/eyepacs_val.csv --img-dir data/processed/eyepacs_512 --method temp
+python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best_calibrated.pt --csv data/messidor/labels.csv --img-dir data/processed/messidor_512
+
+# Segmentación patch — re-entrenar mejor config
+python scripts/train_segmenter.py --config configs/segmenter_efficientnet.yaml  # o segmenter_dat.yaml
+```

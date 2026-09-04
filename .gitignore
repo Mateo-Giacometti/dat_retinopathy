@@ -223,8 +223,12 @@ __marimo__/
 /checkpoints/
 /runs/
 
+# Reportes locales (no subir)
+REPORTE_TRABAJO.md
+PLAN_SEGMENTACION.md
+
 # OpenCode
 /.opencode/
 
 #Information
-/ppf/
+/ppf/entrega_tutor/

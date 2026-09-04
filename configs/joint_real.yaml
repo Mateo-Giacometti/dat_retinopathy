@@ -1,0 +1,17 @@
+run_name: joint_real
+seed: 42
+data:
+  cls_train_csv: data/splits/eyepacs_train.csv
+  cls_val_csv: data/splits/eyepacs_val.csv
+  cls_img_dir: data/processed/eyepacs_512
+  seg_root: data/processed/seg_fullres
+model:
+  cls_checkpoint: checkpoints/dat_tiny_512/best.pt
+train:
+  epochs: 20
+  batch_size: 4          # EyePACS 512
+  lr: 2.0e-4             # heads (FPN+cls_head)
+  lr_backbone: 1.0e-5   # backbone compartido, bajo para no olvidar clasificación
+  weight_decay: 1.0e-4
+  seg_weight: 1.0
+  amp: true

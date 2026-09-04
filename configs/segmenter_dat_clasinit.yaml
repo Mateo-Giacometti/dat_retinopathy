@@ -1,0 +1,27 @@
+# Transfer: DAT-Tiny backbone init desde clasificador EyePACS (QWK 0.824)
+# vs ImageNet. Mismo régimen que E2, solo cambia dat_pretrained.
+run_name: seg_dat_clasinit
+seed: 42
+data:
+  seg_root: data/processed/seg_fullres
+  patch_size: 256
+  patches_per_image: 12
+  lesion_prob: 0.70
+  num_workers: 8
+model:
+  encoder: dat_tiny
+  n_classes: 5
+  fpn_channels: 128
+  dat_pretrained: checkpoints/dat_tiny_512/best.pt   # <-- CLASIFICACION, no ImageNet
+train:
+  epochs: 10
+  batch_size: 16
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  warmup_epochs: 2
+  amp: true
+  early_stop_patience: 8
+  grad_clip: 1.0
+  dice_weight: 0.6
+  focal_weight: 0.4
+  focal_gamma: 2.0
