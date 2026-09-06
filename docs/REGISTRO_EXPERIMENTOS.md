@@ -1,6 +1,6 @@
 # Registro de experimentos — DAT Retinopathy
 
-> **Última actualización**: 2025-09-03 — HPO-Seg EfficientNet-B2 finalizado (15/15 trials, best mDice 0.3816)
+> **Última actualización**: 2025-09-05 — HPO-Seg ambos encoders finalizados; último ajuste EfficientNet (patches 20, 60 épocas) en curso
 
 ---
 
@@ -61,9 +61,24 @@ T ajustado en EyePACS val con LBFGS sobre NLL. APTOS mejora marginal (domain shi
 | 9 | 0.3809 | 1.01e-4 | 0.663 | 0.741 | 12 | 1.5 |
 | 4 | 0.3791 | 1.11e-4 | 0.690 | 0.793 | 8 | 1.5 |
 
-Mejora vs baseline (0.3765): **+0.005 (+1.3%) — marginal**. El salto real fue 0.13→0.43 con el cambio a parches, no con HPO. Study `hpo_seg_efficientnet_b2` en `hpo_seg_efficientnet_b2.db` (ranking en `checkpoints/hpo_seg_efficientnet_b2_ranking.json`).
+Mejora vs baseline (0.3765): **+0.005 (+1.3%) — marginal**. El salto real fue 0.13→0.43 con el cambio a parches, no con HPO. Study `hpo_seg_efficientnet_b2` en `hpo_seg_efficientnet_b2.db`.
 
-**S-HPO-DAT — No ejecutado (ver análisis abajo)**.
+**HPO-Seg DAT-Tiny — Finalizado (15/15 trials, ~8h, 2 pruned, best #11: 0.3788)**:
+
+| # | mDice val | lr | dice_weight | lesion_prob | patches | gamma |
+|---|---|---|---|---|---|---|
+| **11** | **0.3788** | 1.50e-4 | 0.609 | 0.794 | 16 | 1.5 |
+| 8 | 0.3786 | 1.57e-4 | 0.609 | 0.628 | 16 | 1.5 |
+| 4 | 0.3783 | 1.11e-4 | 0.690 | 0.793 | 8 | 1.5 |
+
+EfficientNet (0.3816) > DAT (0.3788) en val, y **0.43 vs 0.35 en test** — CNN superior para detalle fino local. Study `hpo_seg_dat_tiny` en `hpo_seg_dat_tiny.db`.
+
+**Último ajuste — Finalizado (2025-09-05, 12/60 épocas, early stop)**: EfficientNet con mejor HPO + `patches_per_image=20` y `epochs=60` → **mDice val 0.3798** (vs 0.3816 HPO best). No superó al HPO best. Se mantiene **0.3816 val / 0.431 test** como final. Config `segmenter_efficientnet_best20.yaml` → `checkpoints/seg_efficientnet_best20/`.
+
+**Re-evaluación HPO best en test (sliding-window 256/128)**:
+- **EfficientNet-B2 (HPO #12)**: DDR test (225) mDice 0.431 (MA 0.25 HE 0.38 EX 0.50 SE 0.59), IDRiD test (27) mDice 0.480 (MA 0.29 HE 0.42 EX 0.54 SE 0.67)
+- **DAT-Tiny (HPO #11)**: IDRiD test mDice 0.302 — EfficientNet > DAT también en test
+- **HPO-DAT val**: 0.3788 → test 0.302 (gap val→test mayor que EffNet, peor generalización)
 
 ---
 
@@ -95,3 +110,11 @@ python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best_calibrated
 # Segmentación patch — re-entrenar mejor config
 python scripts/train_segmenter.py --config configs/segmenter_efficientnet.yaml  # o segmenter_dat.yaml
 ```
+
+## Estado actual (2025-09-05)
+
+- **Clasificación**: `dat_tiny_512` (QWK 0.824) se mantiene como final. HPO-Clas no superó el baseline.
+- **Segmentación**: EfficientNet-B2 (0.43 test) > DAT-Tiny (0.35 test) y que HPO-Seg DAT (0.379 val). **Último ajuste en curso**: EfficientNet con `patches_per_image=20` y `epochs=60` sobre el mejor HPO (`lr=1.01e-4, dice=0.649, lesion_prob=0.735`), para explotar `lesion_prob` alto y más datos por imagen. Si no supera 0.43, se cierra con el 0.43 actual.
+- **Joint DAT** (EyePACS 512 + parches 256, backbone compartido) detenido en época 13/20 (QWK 0.8226) — Dice full-image 0.05 confirma que el backbone compartido a dos resoluciones no funciona. Queda como ablación negativa documentada.
+
+**Preferencia del usuario (2025-09-04)**: priorizar todo lo que use DAT como clasificador y segmentador. Cumplido: DAT es clasificador (0.824) y segmentador DAT (0.35) evaluado; EfficientNet es el comparador SOTA.

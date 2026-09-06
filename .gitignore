@@ -227,8 +227,21 @@ __marimo__/
 REPORTE_TRABAJO.md
 PLAN_SEGMENTACION.md
 
+# HPO temporales
+hpo_*.db
+hpo_*.db-journal
+configs/hpo_best*.yaml
+configs/segmenter_efficientnet_best20.yaml
+
+# Entrega tutor (generada localmente)
+entrega_tutor/
+ppf/entrega_tutor/
+
+# Scripts HPO temporales
+scripts/hpo/
+
 # OpenCode
 /.opencode/
 
 #Information
-/ppf/entrega_tutor/
+/ppf/

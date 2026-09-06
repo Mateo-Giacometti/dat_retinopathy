@@ -11,13 +11,13 @@ Un modelo DAT (Deformable Attention Transformer, Xia et al. CVPR 2022) que en un
 2. Segmenta lesiones (microaneurismas, hemorragias, exudados) con pseudo-máscaras débilmente supervisadas.
 3. Genera mapas de calor Deform-CAM desde los offsets deformables del propio modelo (explicabilidad nativa).
 
-## Estado actual
+## Estado actual (2025-09-05)
 
-- [x] Fase 1 (parcial): curaduría de EyePACS, APTOS, Messidor-2 (preprocesados a 512px con crop + CLAHE canal verde).
-- [x] Clasificador base: DAT-Tiny vendorizado (commit `797f187` de LeapLabTHU/DAT) con pesos ImageNet-1K, Focal Loss, AMP bf16.
-- [ ] Entrenamiento completo @512 (en curso).
-- [ ] Validación externa APTOS / Messidor-2.
-- [ ] Deform-CAM, pseudo-máscaras + CRF, multi-tarea FPN, ONNX, Streamlit.
+- [x] **Fase 1 — Clasificación**: DAT-Tiny @512, QWK **0.824** (EyePACS val), 0.884 (APTOS), 0.824 (Messidor-2) — objetivo 0.82 superado.
+- [x] **Fase 2 — Explicabilidad**: Deform-CAM `density_cam` (Pointing Game 0.49 vs Grad-CAM++ 0.19 en IDRiD).
+- [x] **Fase 3 — Segmentación**: Multi-tarea (Dice 0.13) → **parches 256²** EfficientNet-B2 **mDice 0.43** (vs DAT 0.35, baseline 0.022). HPO no mejoró el baseline (15 trials, +0.005).
+- [ ] **Fase 4** — ONNX + eficiencia (pendiente).
+- [ ] **Fase 5** — Streamlit demo (pendiente).
 
 ## Setup
 
