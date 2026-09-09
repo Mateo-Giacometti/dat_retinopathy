@@ -92,10 +92,60 @@ valores difieren en la 3ª cifra vs el análisis off-line en float64
 (ej. Messidor QWK 0.8235 vs 0.8265, ECE 0.029 vs 0.040). Ruido numérico,
 no metodológico — verificado end-to-end en inferencia real.
 
-## Pendiente (Fases C–F del plan 2026-09-09)
+## Pendiente (Fases D–F del plan 2026-09-09)
 
-- C: umbrales de Bayes + curva riesgo-cobertura → umbral de derivación
-  para el Streamlit (Fase 5).
+- D: tabla cruzada 3×3 + recalibración por centro con pocos labels.
+- E: IC bootstrap por paciente (QWK/AUC/Brier/ECE), test ΔAUC<10pp.
+- F: sección fundamentos + figuras finales.
+
+## C. Referral clínico (`scripts/referral_analysis.py` → `referral_report.json`)
+
+Probs Dirichlet (calibrador final). P(ref) = P(grado≥2).
+
+### C1. Umbrales de Bayes (derivar si P(ref) > 1/(1+k))
+
+| Set | Regla | Deriv. | Sens ref | Spec ref | Costo k=10 |
+|---|---|---|---|---|---|
+| EyePACS val | argmax≥2 | 0.175 | 0.786 | 0.974 | 0.439 |
+| | k=5 (t=0.167) | 0.244 | 0.869 | 0.908 | — (0.202 en k=5) |
+| | k=10 (t=0.091) | 0.295 | 0.904 | 0.853 | **0.306** |
+| | k=20 (t=0.048) | 0.397 | 0.943 | 0.736 | 0.434 |
+| APTOS | argmax≥2 | 0.503 | 0.995 | 0.833 | 0.121 |
+| | k=10 | 0.570 | 0.999 | 0.724 | 0.167 |
+| Messidor-2 | argmax≥2 | 0.310 | 0.921 | 0.907 | 0.275 |
+| | k=10 | 0.559 | 0.985 | 0.592 | 0.341 |
+
+Lectura honesta: Bayes sube la sensibilidad en los 3 dominios (lo que
+importa en screening: menos FN), pero el costo empírico mínimo solo se
+alcanza en el dominio de ajuste (EyePACS). Bajo shift, el umbral teórico se
+desplaza por calibración residual → **hay que recalibrar por centro
+(Fase D)** o elegir k conservador. Este matiz es discusión de tesis, no un
+fallo: el umbral es óptimo bajo el modelo; si el modelo está desplazado,
+el remedio es recalibración, no argmax.
+
+### C2. Riesgo-cobertura (derivar el X% más incierto, entropía ≥ 1−maxprob)
+
+| Set | cov 1.00 (QWK/sens) | cov 0.85 | cov 0.70 |
+|---|---|---|---|
+| EyePACS val | 0.815 / 0.786 | 0.833 / 0.768 | 0.771 / 0.592 |
+| APTOS | 0.900 / 0.995 | 0.930 / 0.994 | 0.945 / 0.992 |
+| Messidor-2 | 0.827 / 0.921 | 0.874 / 0.934 | 0.894 / 0.945 |
+
+La sens en aceptados baja al derivar porque los referibles difíciles van al
+oftalmólogo (comportamiento deseado, no pérdida). Entropía supera a 1−maxprob.
+
+### C3. Entropía como predictor del error del argmax
+
+AUC: 0.783 (val) / 0.824 (APTOS) / 0.764 (Messidor) — réplica cualitativa de
+Leibig (sin calibrar, el referral deriva mal; calibrado, deriva lo que erra).
+
+### Umbral operativo propuesto (para el Streamlit, Fase 5)
+
+- **Regla referible default k=10** (derivar si P(grado≥2) > 0.091):
+  sens 0.90/1.00/0.99.
+- **Derivación por incertidumbre**: entropía, top-15% → QWK 0.83/0.93/0.87.
+- Ambas reglas se muestran juntas: "derivar por riesgo" (Bayes) o
+  "derivar por incertidumbre" (entropía).
 - D: tabla cruzada 3×3 + recalibración por centro con pocos labels.
 - E: IC bootstrap por paciente (QWK/AUC/Brier/ECE), test ΔAUC<10pp.
 - F: sección fundamentos + figuras finales.
