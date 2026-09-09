@@ -9,9 +9,10 @@ A2. CalLoss = EPSR_raw - EPSR_cal (absoluto y relativo) en NLL y Brier, con:
       - calibradores ajustados en eyepacs_val y aplicados a los 3 sets
         (mide transferencia = antesala Fase D);
       - CalLoss local por set con CV 5-fold estratificado.
-    Calibradores: temperature scaling (LBFGS/NLL, propio) y Dirichlet
+    Calibradores: temperature scaling (LBFGS/NLL, propio), Dirichlet
     (regresion logistica multinomial sobre logits ~= AffineCalLogLoss de
-    psrcal; se usa sklearn por paridad con scripts/calibrate.py --method platt).
+    psrcal; se usa sklearn por paridad con scripts/calibrate.py --method platt)
+    e isotonica OvR + renormalizacion.
 A3. Reliability diagrams por clase (OvR) + P(referible) -> PNGs.
 
 Uso:
@@ -27,6 +28,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
@@ -122,6 +124,22 @@ def apply_dirichlet(clf, logits):
     return clf.predict_proba(logits)
 
 
+def fit_isotonic(probs, y):
+    """Isotonica one-vs-rest sobre probs + renormalizacion (estandar multiclase)."""
+    models = []
+    for c in range(probs.shape[1]):
+        ir = IsotonicRegression(out_of_bounds='clip')
+        ir.fit(probs[:, c], (y == c).astype(float))
+        models.append(ir)
+    return models
+
+
+def apply_isotonic(models, probs):
+    cal = np.stack([m.predict(probs[:, c]) for c, m in enumerate(models)], axis=1)
+    cal = np.clip(cal, 1e-12, 1.0)
+    return cal / cal.sum(axis=1, keepdims=True)
+
+
 def calloss_report(y, p_raw, p_cal):
     raw_nll, cal_nll = epsr_nll(y, p_raw), epsr_nll(y, p_cal)
     raw_br, cal_br = epsr_brier(y, p_raw), epsr_brier(y, p_cal)
@@ -192,8 +210,10 @@ def main():
     # ---- A2a: transferencia (fit en eyepacs_val) ----
     print('=== A2a. CalLoss transferencia (fit=eyepacs_val) ===')
     lo_tr, y_tr = data['eyepacs_val']
+    p_tr = softmax(lo_tr)
     T = fit_temperature(lo_tr, y_tr)
     diri = fit_dirichlet(lo_tr, y_tr)
+    iso = fit_isotonic(p_tr, y_tr)
     print(f'T*={T:.4f}')
     for name in SETS:
         logits, y = data[name]
@@ -202,10 +222,12 @@ def main():
             'T': T,
             'temp': calloss_report(y, p_raw, apply_temp(logits, T)),
             'dirichlet': calloss_report(y, p_raw, apply_dirichlet(diri, logits)),
+            'isotonic': calloss_report(y, p_raw, apply_isotonic(iso, p_raw)),
         }
-        t, d_ = out['A2_calloss_transfer'][name]['temp'], out['A2_calloss_transfer'][name]['dirichlet']
-        print(f"{name}: temp relCal NLL={t['rel_calloss_nll']:.1f}% Brier={t['rel_calloss_brier']:.1f}% | "
-              f"diri relCal NLL={d_['rel_calloss_nll']:.1f}% Brier={d_['rel_calloss_brier']:.1f}%")
+        r = out['A2_calloss_transfer'][name]
+        print(f"{name}: temp relCal NLL={r['temp']['rel_calloss_nll']:.1f}% Brier={r['temp']['rel_calloss_brier']:.1f}% | "
+              f"diri relCal NLL={r['dirichlet']['rel_calloss_nll']:.1f}% Brier={r['dirichlet']['rel_calloss_brier']:.1f}% | "
+              f"iso relCal NLL={r['isotonic']['rel_calloss_nll']:.1f}% Brier={r['isotonic']['rel_calloss_brier']:.1f}%")
 
     # ---- A2b: CalLoss local con CV 5-fold ----
     print('=== A2b. CalLoss local (CV 5-fold intra-set) ===')
@@ -213,19 +235,49 @@ def main():
         logits, y = data[name]
         p_raw = softmax(logits)
         skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-        acc = {'temp': [], 'dirichlet': []}
+        acc = {'temp': [], 'dirichlet': [], 'isotonic': []}
         for tri, tei in skf.split(logits, y):
             T_cv = fit_temperature(logits[tri], y[tri])
             diri_cv = fit_dirichlet(logits[tri], y[tri])
+            iso_cv = fit_isotonic(p_raw[tri], y[tri])
             acc['temp'].append(calloss_report(y[tei], p_raw[tei], apply_temp(logits[tei], T_cv)))
             acc['dirichlet'].append(calloss_report(y[tei], p_raw[tei], apply_dirichlet(diri_cv, logits[tei])))
+            acc['isotonic'].append(calloss_report(y[tei], p_raw[tei], apply_isotonic(iso_cv, p_raw[tei])))
         out['A2_calloss_local_cv'][name] = {
             m: {k: float(np.mean([r[k] for r in acc[m]])) for k in acc[m][0]} for m in acc
         }
-        t = out['A2_calloss_local_cv'][name]['temp']
-        d_ = out['A2_calloss_local_cv'][name]['dirichlet']
-        print(f"{name}: temp relCal NLL={t['rel_calloss_nll']:.1f}% Brier={t['rel_calloss_brier']:.1f}% | "
-              f"diri relCal NLL={d_['rel_calloss_nll']:.1f}% Brier={d_['rel_calloss_brier']:.1f}%")
+        r = out['A2_calloss_local_cv'][name]
+        print(f"{name}: temp relCal NLL={r['temp']['rel_calloss_nll']:.1f}% Brier={r['temp']['rel_calloss_brier']:.1f}% | "
+              f"diri relCal NLL={r['dirichlet']['rel_calloss_nll']:.1f}% Brier={r['dirichlet']['rel_calloss_brier']:.1f}% | "
+              f"iso relCal NLL={r['isotonic']['rel_calloss_nll']:.1f}% Brier={r['isotonic']['rel_calloss_brier']:.1f}%")
+
+    # ---- B: comparativa completa por metodo (fit=val) con todos los EPSRs ----
+    print('=== B. Comparativa metodos (fit=eyepacs_val) ===')
+    out['B_compare'] = {}
+    cals = {'raw': None, 'temp': ('logits', T), 'dirichlet': ('logits', diri), 'isotonic': ('probs', iso)}
+    for name in SETS:
+        logits, y = data[name]
+        p_raw = softmax(logits)
+        out['B_compare'][name] = {'raw': all_epsrs(y, p_raw)}
+        for m, spec in cals.items():
+            if m == 'raw':
+                continue
+            kind, cal = spec
+            p_cal = apply_temp(logits, cal) if kind == 'logits' and isinstance(cal, float) \
+                else apply_dirichlet(cal, logits) if kind == 'logits' \
+                else apply_isotonic(cal, p_raw)
+            out['B_compare'][name][m] = all_epsrs(y, p_cal)
+        row = ' | '.join(
+            f"{m}: NLL={out['B_compare'][name][m]['nll']:.4f} Br={out['B_compare'][name][m]['brier']:.4f} "
+            f"saRPS={out['B_compare'][name][m]['sa_rps']:.4f} ECE={out['B_compare'][name][m]['ece_top1']:.4f}"
+            for m in ['raw', 'temp', 'dirichlet', 'isotonic'])
+        print(f'{name}: {row}')
+
+    # ---- Persistir calibradores finales (fit=eyepacs_val) ----
+    np.savez(os.path.join(args.out, 'calibrators_eyepacs_val.npz'),
+             dirichlet_coef=diri.coef_, dirichlet_intercept=diri.intercept_,
+             temperature=np.array(T))
+    print(f"calibradores -> {args.out}/calibrators_eyepacs_val.npz")
 
     # ---- A3: reliability por clase + referible (probs calibradas con temp de val) ----
     print('=== A3. Reliability diagrams ===')

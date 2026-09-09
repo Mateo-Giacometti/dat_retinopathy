@@ -56,8 +56,16 @@ def main():
         model.load_state_dict(ckpt['model'])
         model = model.to(device)
         tag = 'clasificacion'
-    # aplicar temperature scaling si el checkpoint esta calibrado
-    if 'temperature' in ckpt:
+    # aplicar calibracion post-hoc si el checkpoint la trae
+    # (Dirichlet tiene prioridad: transfiere mejor bajo shift que temperature)
+    if 'dirichlet_coef_' in ckpt:
+        import numpy as np
+        W = torch.tensor(np.asarray(ckpt['dirichlet_coef_']), dtype=torch.float32)
+        b = torch.tensor(np.asarray(ckpt['dirichlet_intercept_']), dtype=torch.float32)
+        _orig_forward = model.forward
+        model.forward = lambda x, _f=_orig_forward, _W=W, _b=b: _f(x) @ _W.to(x.device).T + _b.to(x.device)
+        tag += ' (Dirichlet)'
+    elif 'temperature' in ckpt:
         T = float(ckpt['temperature'])
         _orig_forward = model.forward
         model.forward = lambda x, _f=_orig_forward, _T=T: _f(x) / _T

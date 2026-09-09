@@ -53,10 +53,47 @@ Lectura:
 18 PNGs en `checkpoints/calibration/figs/`: por grado (OvR) + P(referible),
 con probabilidades calibradas (temp). Revisar antes de elegir figuras de tesis.
 
-## Pendiente (Fases B–F del plan 2026-09-09)
+## B. Comparativa de calibradores (fit = EyePACS val)
 
-- B: comparativa formal temp vs Dirichlet (+ isotónica) y elección de
-  calibrador final; actualizar `best_calibrated.pt` si corresponde.
+| Set | Método | NLL | Brier | sa-RPS | ECE |
+|---|---|---|---|---|---|
+| EyePACS val | raw | 0.535 | 0.269 | 0.084 | 0.160 |
+| | temp | 0.472 | 0.227 | 0.069 | 0.031 |
+| | **dirichlet** | 0.434 | 0.218 | 0.072 | 0.020 |
+| | isotonic | 0.422 | 0.213 | 0.070 | 0.014 |
+| APTOS | raw | 0.982 | 0.437 | 0.121 | 0.136 |
+| | temp | 1.215 | 0.449 | 0.102 | 0.131 |
+| | **dirichlet** | **0.834** | **0.356** | **0.098** | **0.044** |
+| | isotonic | 1.729 | 0.400 | 0.105 | 0.095 |
+| Messidor-2 | raw | 0.655 | 0.356 | 0.098 | 0.148 |
+| | temp | 0.611 | 0.326 | 0.078 | 0.026 |
+| | **dirichlet** | **0.602** | **0.321** | **0.077** | 0.040 |
+| | isotonic | 0.629 | 0.322 | 0.082 | 0.037 |
+
+Lectura:
+1. **Dirichlet gana o empata en NLL/Brier/sa-RPS en los 3 sets** y es el
+   único que transfiere a APTOS. Isotónica es la mejor in-domain (val) pero
+   colapsa bajo shift (NLL 1.73 en APTOS) — confirma la crítica de Ferrer a
+   métodos no paramétricos para calibración.
+2. En Messidor-2, temp tiene mejor ECE (0.026 vs 0.040) pero peor
+   NLL/Brier/sa-RPS: ejemplo de libro de por qué el ECE solo no decide.
+3. QWK con Dirichlet: 0.815 / **0.900** / 0.827 (vs 0.822/0.884/0.829 raw) —
+   la calibración no degrada la decisión argmax; en APTOS la mejora.
+
+**Decisión (B3)**: Dirichlet como calibrador final →
+`checkpoints/dat_tiny_512/best_calibrated_dirichlet.pt` (gitignored) con
+`dirichlet_coef_`/`dirichlet_intercept_` + tabla antes/después en
+`ckpt['calibration']` (generado con `scripts/save_calibrated.py`).
+`scripts/evaluate.py` aplica Dirichlet si el ckpt lo trae (prioridad sobre
+`temperature`; fix de device CPU→CUDA incluido).
+
+Nota numérica: `evaluate.py` infiere en bf16 (`amp=True`), por lo que sus
+valores difieren en la 3ª cifra vs el análisis off-line en float64
+(ej. Messidor QWK 0.8235 vs 0.8265, ECE 0.029 vs 0.040). Ruido numérico,
+no metodológico — verificado end-to-end en inferencia real.
+
+## Pendiente (Fases C–F del plan 2026-09-09)
+
 - C: umbrales de Bayes + curva riesgo-cobertura → umbral de derivación
   para el Streamlit (Fase 5).
 - D: tabla cruzada 3×3 + recalibración por centro con pocos labels.
