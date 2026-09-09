@@ -92,10 +92,33 @@ valores difieren en la 3ª cifra vs el análisis off-line en float64
 (ej. Messidor QWK 0.8235 vs 0.8265, ECE 0.029 vs 0.040). Ruido numérico,
 no metodológico — verificado end-to-end en inferencia real.
 
-## Pendiente (Fases E–F del plan 2026-09-09)
+## Pendiente (Fase F del plan 2026-09-09)
 
-- E: IC bootstrap por paciente (QWK/AUC/Brier/ECE), test ΔAUC<10pp.
 - F: sección fundamentos + figuras finales.
+
+## E. Rigor estadístico (`scripts/bootstrap_ci.py` → `bootstrap_report.json`)
+
+Bootstrap por paciente, 2000 réplicas, probs Dirichlet (pipeline final).
+
+| Set | N (clusters) | QWK [IC95%] | AUC ref [IC95%] | AUC macro | Brier | ECE |
+|---|---|---|---|---|---|---|
+| EyePACS val | 3514 (1757) | 0.815 [0.787,0.841] | 0.954 [0.943,0.964] | 0.922 | 0.218 | 0.020 |
+| APTOS | 3662 (—*) | 0.900 [0.891,0.908] | 0.975 [0.970,0.979] | 0.847 | 0.356 | 0.044 |
+| Messidor-2 | 1744 (1727) | 0.827 [0.803,0.848] | 0.972 [0.964,0.980] | 0.922 | 0.321 | 0.040 |
+
+\*APTOS sin ID de paciente en el CSV → bootstrap por imagen (IC levemente
+optimista, declarado). Messidor: paciente = 2do token del nombre (supuesto
+documentado en el script).
+
+### Test ΔAUC<10pp (val − externo, IC95% de la diferencia)
+
+| Contraste | ΔAUC ref | ΔAUC macro | Veredicto |
+|---|---|---|---|
+| val − APTOS | −0.021 [−0.033,−0.010] | +0.076 [+0.064,+0.088] | PASS |
+| val − Messidor-2 | −0.018 [−0.031,−0.006] | +0.001 [−0.012,+0.013] | PASS |
+
+Objetivo de generalización **cumplido con rigor**: el IC completo está dentro
+de ±10pp en los 4 contrastes. (AUC ref es incluso mejor fuera que en val.)
 
 ## D. Robustez bajo shift (`scripts/domain_recalibration.py` → `domain_report.json`)
 
