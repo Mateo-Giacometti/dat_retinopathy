@@ -92,11 +92,39 @@ valores difieren en la 3ª cifra vs el análisis off-line en float64
 (ej. Messidor QWK 0.8235 vs 0.8265, ECE 0.029 vs 0.040). Ruido numérico,
 no metodológico — verificado end-to-end en inferencia real.
 
-## Pendiente (Fases D–F del plan 2026-09-09)
+## Pendiente (Fases E–F del plan 2026-09-09)
 
-- D: tabla cruzada 3×3 + recalibración por centro con pocos labels.
 - E: IC bootstrap por paciente (QWK/AUC/Brier/ECE), test ΔAUC<10pp.
 - F: sección fundamentos + figuras finales.
+
+## D. Robustez bajo shift (`scripts/domain_recalibration.py` → `domain_report.json`)
+
+### D1. Cruzada fit → eval (NLL)
+
+| fit \ eval | EyePACS val | APTOS | Messidor-2 |
+|---|---|---|---|
+| EyePACS (temp / diri) | 0.472 / 0.434 | 1.215 / **0.834** | 0.611 / 0.602 |
+| APTOS (temp / diri) | 0.625 / 0.811 | 0.948 / **0.443** | 0.733 / 1.001 |
+| Messidor (temp / diri) | 0.473 / 0.521 | 1.166 / 1.016 | 0.610 / 0.514 |
+
+La diagonal in-domain siempre gana; Dirichlet-fit-val es lo más robusto
+off-diagonal. Nota: temperature ajustada **en APTOS empeora APTOS**
+(ECE 0.136→0.158): ni in-domain sirve T ahí; Dirichlet in-domain → ECE 0.016.
+
+### D2. Recalibración few-shot por centro (Dirichlet, 3 seeds)
+
+| Target | raw | transfer(val) | n=50 | n=100 | n=200 | n=500 | techo CV |
+|---|---|---|---|---|---|---|---|
+| APTOS (NLL) | 0.982 | 0.834 | 0.547±0.043 | 0.548±0.051 | 0.528±0.033 | 0.460±0.002 | 0.449 |
+| Messidor-2 (NLL) | 0.655 | 0.602 | 0.621±0.044 | 0.557±0.010 | 0.538±0.004 | 0.539±0.006 | 0.524* |
+
+\*techo Messidor = NLL CalLoss-local CV (Fase A2b: relCal 19.9% → ≈0.525).
+
+**Protocolo de despliegue (resultado fuerte y barato)**: con 50–100 imágenes
+etiquetadas del centro, la NLL se acerca al techo in-domain (APTOS 0.55 vs
+0.45; Messidor 0.56 vs 0.52). Brier/ECE mejoran en paralelo (ver JSON).
+Esto cierra el matiz de Fase C: el umbral de Bayes se vuelve válido por
+centro tras recalibración few-shot.
 
 ## C. Referral clínico (`scripts/referral_analysis.py` → `referral_report.json`)
 
