@@ -125,9 +125,18 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     device = 'cuda'
 
-    # --- datos full-res (DDR 383 + IDRiD 54 = 437 train; DDR 225 + IDRiD 27 = 252 test) ---
+    # --- datos full-res desde seg_fullres_train.csv (dataset, image) ---
+    # Asi cualquier fuente nueva (ddr_valid, eophtha, tjdr, ...) entra sin codigo.
+    import pandas as pd
     train_pairs, val_pairs = [], []
-    for ds in ('ddr', 'idrid'):
+    _train_csv = os.path.join(ROOT, 'data/splits/seg_fullres_train.csv')
+    _test_csv = os.path.join(ROOT, 'data/splits/seg_fullres_test.csv')
+    _datasets = []
+    if os.path.exists(_train_csv):
+        _datasets = sorted(pd.read_csv(_train_csv)['dataset'].unique().tolist())
+    else:  # fallback legacy
+        _datasets = ['ddr', 'idrid']
+    for ds in _datasets:
         for split in ('train',):
             img_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/images')
             mask_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/masks')
@@ -137,6 +146,12 @@ def main():
                 if f.endswith('.jpg'):
                     train_pairs.append({'img_path': os.path.join(img_dir, f),
                                         'mask_path': os.path.join(mask_dir, f[:-4] + '.npy')})
+    _val_sets = []
+    if os.path.exists(_test_csv):
+        _val_sets = sorted(pd.read_csv(_test_csv)['dataset'].unique().tolist())
+    else:
+        _val_sets = ['ddr', 'idrid']
+    for ds in _val_sets:
         for split in ('test',):
             img_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/{split}/images')
             mask_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/{split}/masks')

@@ -7,8 +7,11 @@ sigan siendo 40+ px y no 3-8 px. Guarda:
 
 Tambien escribe manifests: data/splits/seg_fullres_{train,test}.csv
 
-Uso: python scripts/prepare_seg_data.py
+Uso: python scripts/prepare_seg_data.py [--include-valid]
+  --include-valid: procesa tambien DDR lesion_segmentation/valid (+149)
+                   como dataset 'ddr_valid' (solo train, test fijo intacto).
 """
+import argparse
 import os
 
 import cv2
@@ -58,6 +61,10 @@ def apply_clahe_green(img, clip_limit=2.0, tile=8):
 def _process_split(names, img_dir, label_root, out_ds, type_dirs, dataset):
     """Procesa un split (nombres, dir de imgs, dir base de labels)."""
     for name in tqdm(names, desc=f'{out_ds} (full-res)'):
+        out_img = os.path.join(OUT, out_ds, 'images', f'{name}.jpg')
+        out_mask = os.path.join(OUT, out_ds, 'masks', f'{name}.npy')
+        if os.path.exists(out_img) and os.path.exists(out_mask):
+            continue
         img = cv2.imread(os.path.join(img_dir, f'{name}.jpg'))
         if img is None:
             continue
@@ -89,7 +96,6 @@ def _process_split(names, img_dir, label_root, out_ds, type_dirs, dataset):
         x1, y1 = min(x1, raw_w), min(y1, raw_h)
         img_cropped = img[y0:y1, x0:x1]
         img_cropped = apply_clahe_green(img_cropped)
-        out_img = os.path.join(OUT, out_ds, 'images', f'{name}.jpg')
         os.makedirs(os.path.dirname(out_img), exist_ok=True)
         cv2.imwrite(out_img, img_cropped, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
@@ -115,15 +121,19 @@ def _process_split(names, img_dir, label_root, out_ds, type_dirs, dataset):
             masks.append((m > 0).astype('uint8'))
 
         arr = np.stack(masks, axis=0)  # (4, Hc, Wc)
-        out_mask = os.path.join(OUT, out_ds, 'masks', f'{name}.npy')
         os.makedirs(os.path.dirname(out_mask), exist_ok=True)
         np.save(out_mask, arr)
     return names
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--include-valid', action='store_true',
+                    help='procesar DDR lesion_segmentation/valid como ddr_valid/train')
+    args = ap.parse_args()
+
     # collect full-res splits
-    all_names = {'ddr': {}, 'idrid': {}}
+    all_names = {'ddr': {}, 'idrid': {}, 'ddr_valid': {}}
 
     # DDR (label dirs sin prefijo: MA, HE, EX, SE; archivos {name}.tif)
     for split in ('train', 'test'):
@@ -134,6 +144,15 @@ def main():
         names = sorted(f[:-4] for f in os.listdir(img_dir) if f.endswith('.jpg'))
         _process_split(names, img_dir, label_root, f'ddr/{split}', TYPE_DIRS_DDR, 'ddr')
         all_names['ddr'][split] = names
+
+    # DDR valid -> ddr_valid/train (solo si se pide; test fijo intacto)
+    if args.include_valid:
+        v_img = os.path.join(DDR_SEG, 'valid', 'image')
+        v_lbl = os.path.join(DDR_SEG, 'valid', 'label')
+        if os.path.isdir(v_img):
+            v_names = sorted(f[:-4] for f in os.listdir(v_img) if f.endswith('.jpg'))
+            _process_split(v_names, v_img, v_lbl, 'ddr_valid/train', TYPE_DIRS_DDR, 'ddr')
+            all_names['ddr_valid']['train'] = v_names
 
     # IDRiD (label dirs con prefijo numerico; archivos {name}_{MA,HE,EX,SE}.tif)
     for split, img_sub, lbl_sub in [
@@ -149,14 +168,25 @@ def main():
         all_names['idrid'][split] = names
 
     os.makedirs(os.path.join(ROOT, 'data/splits'), exist_ok=True)
-    train = []
-    for ds in ('ddr', 'idrid'):
+    # NO regenerar el CSV desde cero: append idempotente (preserva eophtha, etc.)
+    csv_path = os.path.join(ROOT, 'data/splits/seg_fullres_train.csv')
+    if os.path.exists(csv_path):
+        train_df = pd.read_csv(csv_path)
+    else:
+        train_df = pd.DataFrame(columns=['image', 'dataset'])
+    have = set(zip(train_df['image'], train_df['dataset']))
+    new_rows = []
+    for ds in ('ddr', 'idrid', 'ddr_valid'):
         for n in all_names[ds].get('train', []):
-            train.append({'image': n, 'dataset': ds})
-    pd.DataFrame(train).to_csv(os.path.join(ROOT, 'data/splits/seg_fullres_train.csv'), index=False)
-    print(f'\ntrain: {len(train)} imagenes '
+            if (n, ds) not in have:
+                new_rows.append({'image': n, 'dataset': ds})
+    if new_rows:
+        train_df = pd.concat([train_df, pd.DataFrame(new_rows)], ignore_index=True)
+        train_df.to_csv(csv_path, index=False)
+    print(f'\ntrain CSV: {len(train_df)} filas (nuevas: {len(new_rows)}) '
           f'(DDR {len(all_names["ddr"].get("train", []))}, '
-          f'IDRiD {len(all_names["idrid"].get("train", []))})')
+          f'IDRiD {len(all_names["idrid"].get("train", []))}, '
+          f'DDR-valid {len(all_names["ddr_valid"].get("train", []))})')
 
     test = []
     for ds in ('ddr', 'idrid'):
