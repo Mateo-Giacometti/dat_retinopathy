@@ -23,12 +23,18 @@ Total train: **1613**. Val externa: maples 53, diaretdb1 61, tjdr 55, tjdr_uwf 5
 
 | Run | datasets | Hipótesis | mDice test | MA/HE/EX/SE | mDice ext |
 |---|---|---|---|---|---|
-| A1 | ddr,idrid | Control (=0.43 hist.) | — | — | — |
-| A2 | +tjdr_uwf | ¿UWF ayuda o shift? | — | — | — |
-| A3 | +tjdr+tjdr_uwf | TJDR completo | — | — | — |
+| A1 | ddr,idrid | Control (=0.43 hist.) | **0.4186** | 0.282/0.357/0.512/0.523 | 0.4490 |
+| A2 | +tjdr_uwf | ¿UWF ayuda o shift? | **0.4734** | 0.307/0.434/0.522/0.631 | 0.5235 |
+| A3 | +tjdr+tjdr_uwf | TJDR completo | — (train OK, eval pendiente) | — | — |
 | A4 | +eophtha+maples+diaretdb1 | Fuentes occ. chicas | — | — | — |
 | A5 | A4+ddr_valid | Efecto ddr_valid | — | — | — |
 | A6 | todo | Candidato final | — | — | — |
+
+**Lectura parcial (2026-09-25 mañana)**: A1 reproduce el histórico (0.42≈0.43 ✓).
+A2 **+0.055 con solo tjdr_uwf** — el UWF ayuda (SE 0.52→0.63, HE 0.36→0.43);
+criterio de corte superado: tjdr_uwf ENTRA.
+**Incidente**: reboot nocturno (~04:41) mató el runner tras el train de A3;
+se relanzó con `run_ablation_resume.sh` (log `/tmp/ablation2.log`).
 
 ## Decisiones (al completar)
 
