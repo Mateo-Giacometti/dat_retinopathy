@@ -77,44 +77,25 @@ def dice_iou_aupr(pred, gt, prob=None):
     return dice, iou, aupr
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--checkpoint', required=True)
-    ap.add_argument('--split', default='test', choices=['train', 'test'])
-    ap.add_argument('--patch-size', type=int, default=256)
-    ap.add_argument('--stride', type=int, default=128)
-    ap.add_argument('--out', default=None)
-    args = ap.parse_args()
-
-    ckpt = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
-    cfg = ckpt['config']
-    device = 'cuda'
-
-    model = Segmenter(
-        encoder=cfg['model']['encoder'],
-        n_classes=cfg['model'].get('n_classes', 5),
-        fpn_channels=cfg['model'].get('fpn_channels', 128),
-    ).to(device)
-    model.load_state_dict(ckpt['model'])
-    model.eval()
-
+def evaluate_sets(model, datasets, split, patch_size, stride, device):
+    """Evalua sliding-window sobre datasets dados. Devuelve dict de promedios."""
     results = {n: {'dice': [], 'iou': [], 'aupr': []} for n in NAMES[1:]}
     results['mean'] = {'dice': [], 'iou': [], 'aupr': []}
 
     # iterar imagenes full-res
     seg_root = os.path.join(ROOT, 'data/processed/seg_fullres')
-    for ds in ('ddr', 'idrid'):
-        img_dir = os.path.join(seg_root, ds, args.split, 'images')
-        mask_dir = os.path.join(seg_root, ds, args.split, 'masks')
+    for ds in datasets:
+        img_dir = os.path.join(seg_root, ds, split, 'images')
+        mask_dir = os.path.join(seg_root, ds, split, 'masks')
         if not os.path.isdir(img_dir):
             continue
-        for f in tqdm(sorted(os.listdir(img_dir)), desc=f'eval {ds}/{args.split}'):
+        for f in tqdm(sorted(os.listdir(img_dir)), desc=f'eval {ds}/{split}'):
             name = f[:-4]
             img = cv2.imread(os.path.join(img_dir, f))
             if img is None:
                 continue
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-            probs = sliding_window_predict(model, img, args.patch_size, args.stride, device)
+            probs = sliding_window_predict(model, img, patch_size, stride, device)
             pred = probs.argmax(0)  # [H,W] 0..4
 
             gt_arr = np.load(os.path.join(mask_dir, f'{name}.npy'))  # (4, H, W)
@@ -138,7 +119,10 @@ def main():
                 results[lesion]['dice'].append(d)
                 results[lesion]['iou'].append(i)
                 results[lesion]['aupr'].append(a)
+    return results
 
+
+def summarize(results):
     # promedios
     for k in list(results.keys()):
         if k == 'mean':
@@ -151,12 +135,51 @@ def main():
         i = np.mean(results[lesion]['iou'])
         a = np.mean(results[lesion]['aupr'])
         print(f'{lesion:6s} | Dice {d:.4f} | IoU {i:.4f} | AUPR {a:.4f}')
+    return {k: {m: float(np.mean(v[m])) for m in ('dice', 'iou', 'aupr')}
+            for k, v in results.items()}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--checkpoint', required=True)
+    ap.add_argument('--split', default='test', choices=['train', 'test'])
+    ap.add_argument('--patch-size', type=int, default=256)
+    ap.add_argument('--stride', type=int, default=128)
+    ap.add_argument('--datasets', default=None,
+                    help='lista coma-separada; default=test fijo de seg_fullres_test.csv. '
+                         'Ej. maples,diaretdb1,tjdr,tjdr_uwf para val externa.')
+    ap.add_argument('--out', default=None)
+    args = ap.parse_args()
+
+    ckpt = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
+    cfg = ckpt['config']
+    device = 'cuda'
+
+    model = Segmenter(
+        encoder=cfg['model']['encoder'],
+        n_classes=cfg['model'].get('n_classes', 5),
+        fpn_channels=cfg['model'].get('fpn_channels', 128),
+    ).to(device)
+    model.load_state_dict(ckpt['model'])
+    model.eval()
+
+    if args.datasets:
+        datasets = [d.strip() for d in args.datasets.split(',')]
+    else:
+        # test fijo: solo lo declarado en seg_fullres_test.csv (nunca mezcla externa)
+        import pandas as pd
+        _csv = os.path.join(ROOT, 'data/splits/seg_fullres_test.csv')
+        datasets = sorted(pd.read_csv(_csv)['dataset'].unique().tolist())
+    print(f'datasets a evaluar: {datasets}')
+
+    results = evaluate_sets(model, datasets, args.split,
+                            args.patch_size, args.stride, device)
+    summary = summarize(results)
 
     out = args.out or os.path.join(os.path.dirname(args.checkpoint),
                                    f'eval_{args.split}.json')
     with open(out, 'w') as f:
-        json.dump({k: {m: float(np.mean(v[m])) for m in ('dice', 'iou', 'aupr')}
-                   for k, v in results.items()}, f, indent=2)
+        json.dump(summary, f, indent=2)
     print(f'guardado en {out}')
 
 

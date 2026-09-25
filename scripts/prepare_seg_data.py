@@ -146,9 +146,10 @@ def main():
         all_names['ddr'][split] = names
 
     # DDR valid -> ddr_valid/train (solo si se pide; test fijo intacto)
+    # OJO: el split valid usa 'segmentation label' en vez de 'label'
     if args.include_valid:
         v_img = os.path.join(DDR_SEG, 'valid', 'image')
-        v_lbl = os.path.join(DDR_SEG, 'valid', 'label')
+        v_lbl = os.path.join(DDR_SEG, 'valid', 'segmentation label')
         if os.path.isdir(v_img):
             v_names = sorted(f[:-4] for f in os.listdir(v_img) if f.endswith('.jpg'))
             _process_split(v_names, v_img, v_lbl, 'ddr_valid/train', TYPE_DIRS_DDR, 'ddr')

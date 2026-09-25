@@ -125,27 +125,25 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     device = 'cuda'
 
-    # --- datos full-res desde seg_fullres_train.csv (dataset, image) ---
-    # Asi cualquier fuente nueva (ddr_valid, eophtha, tjdr, ...) entra sin codigo.
+    # --- datos full-res desde seg_fullres_train.csv (fuente de verdad) ---
+    # data.datasets (lista, opcional) filtra fuentes para ablacion; default: todas.
     import pandas as pd
     train_pairs, val_pairs = [], []
     _train_csv = os.path.join(ROOT, 'data/splits/seg_fullres_train.csv')
     _test_csv = os.path.join(ROOT, 'data/splits/seg_fullres_test.csv')
-    _datasets = []
+    _want = cfg['data'].get('datasets', None)  # None = todas
     if os.path.exists(_train_csv):
-        _datasets = sorted(pd.read_csv(_train_csv)['dataset'].unique().tolist())
-    else:  # fallback legacy
-        _datasets = ['ddr', 'idrid']
-    for ds in _datasets:
-        for split in ('train',):
-            img_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/images')
-            mask_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/masks')
-            if not os.path.isdir(img_dir):
-                continue
-            for f in sorted(os.listdir(img_dir)):
-                if f.endswith('.jpg'):
-                    train_pairs.append({'img_path': os.path.join(img_dir, f),
-                                        'mask_path': os.path.join(mask_dir, f[:-4] + '.npy')})
+        _df = pd.read_csv(_train_csv)
+        if _want is not None:
+            _df = _df[_df['dataset'].isin(_want)]
+        for _, r in _df.iterrows():
+            ds, name = r['dataset'], r['image']
+            ip = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/images/{name}.jpg')
+            mp = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/masks/{name}.npy')
+            if os.path.exists(ip) and os.path.exists(mp):
+                train_pairs.append({'img_path': ip, 'mask_path': mp})
+    if _want is not None:
+        print(f'filtro datasets: {_want} -> {len(train_pairs)} pares train')
     _val_sets = []
     if os.path.exists(_test_csv):
         _val_sets = sorted(pd.read_csv(_test_csv)['dataset'].unique().tolist())
