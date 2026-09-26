@@ -29,6 +29,7 @@ Total train: **1613**. Val externa: maples 53, diaretdb1 61, tjdr 55, tjdr_uwf 5
 | A4 | +eophtha+maples+diaretdb1 | Fuentes occ. chicas | 0.4245 | 0.266/0.360/0.503/0.569 | 0.4741 |
 | A5 | A4+ddr_valid | Efecto ddr_valid | 0.4380 | 0.263/0.348/0.539/0.602 | 0.4857 |
 | A6 | todo | Candidato final | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 |
+| A7 | A2+ddr_valid+eophtha (1274) | Sumar lo que no resta | 0.3999 | 0.268/0.388/0.522/0.422 | 0.4527 |
 
 **Lectura final (2026-09-25 noche)**: A1 reproduce el histórico (0.42≈0.43 ✓).
 **A2 gana con 0.4734 (+0.055)**: solo tjdr_uwf. A3 < A2 → el TJDR Topcon
@@ -44,13 +45,16 @@ criterio de corte superado: tjdr_uwf ENTRA.
 **Incidente**: reboot nocturno (~04:41) mató el runner tras el train de A3;
 se relanzó con `run_ablation_resume.sh` (log `/tmp/ablation2.log`).
 
-## Decisiones (2026-09-25, ablación completa)
+## Decisiones (2026-09-25 noche, ablación completa + A7)
 
 - tjdr_uwf ENTRA (A2 ≥ A1 ✓, +0.055).
 - tjdr Topcon, eophtha, maples, diaretdb1, ddr_valid: aporte ≤0 o negativo
-  en las mezclas probadas → fuera de la mezcla final tentativa (A2).
-- Mezcla final tentativa = **A2** (ddr+idrid+tjdr_uwf, mDice 0.4734).
-- Pendiente propuesto: A7 = A2 + ddr_valid + eophtha.
+  en las mezclas probadas → fuera (A7 = 0.3999 < A2; SE colapsa 0.63→0.42
+  al agregar eophtha+ddr_valid).
+- **Mezcla final = A2** (ddr+idrid+tjdr_uwf, 683 train, mDice **0.4734**).
+  Checkpoint: `checkpoints/seg_abl_A2/best.pt`.
+- Hipótesis del mecanismo: fuentes sin SE anotado + CWS inconsistentes
+  desplazan el muestreo y diluyen SE/HE; el volumen no compensa.
 
 ## Fixes previos (2026-09-25)
 

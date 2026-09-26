@@ -85,8 +85,9 @@ EfficientNet (0.3816) > DAT (0.3788) en val, y **0.43 vs 0.35 en test** — CNN 
 | S9 (A4) | +eophtha+maples+diaretdb1 (1024) | 0.4245 | 0.266/0.360/0.503/0.569 | 0.4741 | Aporte marginal |
 | S10 (A5) | A4+ddr_valid (1173) | 0.4380 | 0.263/0.348/0.539/0.602 | 0.4857 | ddr_valid +0.014 |
 | S11 (A6) | todo (1613) | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 | Peor: mezclar todo diluye (SE colapsa) |
+| S12 (A7) | A2+ddr_valid+eophtha (1274) | 0.3999 | 0.268/0.388/0.522/0.422 | 0.4527 | Tampoco suma; SE 0.63→0.42 |
 
-Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. Mezcla final tentativa = A2. Propuesto A7 = A2+ddr_valid+eophtha.
+Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. Mezcla final = A2 (0.4734).
 
 **Re-evaluación HPO best en test (sliding-window 256/128)**:
 - **EfficientNet-B2 (HPO #12)**: DDR test (225) mDice 0.431 (MA 0.25 HE 0.38 EX 0.50 SE 0.59), IDRiD test (27) mDice 0.480 (MA 0.29 HE 0.42 EX 0.54 SE 0.67)
