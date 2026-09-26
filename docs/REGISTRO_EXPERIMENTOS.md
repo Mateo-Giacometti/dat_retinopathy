@@ -75,6 +75,19 @@ EfficientNet (0.3816) > DAT (0.3788) en val, y **0.43 vs 0.35 en test** — CNN 
 
 **Último ajuste — Finalizado (2025-09-05, 12/60 épocas, early stop)**: EfficientNet con mejor HPO + `patches_per_image=20` y `epochs=60` → **mDice val 0.3798** (vs 0.3816 HPO best). No superó al HPO best. Se mantiene **0.3816 val / 0.431 test** como final. Config `segmenter_efficientnet_best20.yaml` → `checkpoints/seg_efficientnet_best20/`.
 
+**Ablación por fuente — Finalizada (2026-09-25, EffNet-B2+FPN, test fijo DDR 225+IDRiD 27)**:
+
+| # | Train | mDice test | MA / HE / EX / SE | mDice ext | Nota |
+|---|---|---|---|---|---|
+| S6 (A1) | ddr+idrid (437) | 0.4186 | 0.282/0.357/0.512/0.523 | 0.4490 | Control, reproduce 0.43 |
+| S7 (A2) | +tjdr_uwf (683) | **0.4734** | 0.307/0.434/0.522/0.631 | 0.5235 | **Mejor. UWF ayuda** |
+| S8 (A3) | +tjdr (885) | 0.4483 | 0.307/0.349/0.503/0.634 | 0.4696 | TJDR Topcon resta vs A2 |
+| S9 (A4) | +eophtha+maples+diaretdb1 (1024) | 0.4245 | 0.266/0.360/0.503/0.569 | 0.4741 | Aporte marginal |
+| S10 (A5) | A4+ddr_valid (1173) | 0.4380 | 0.263/0.348/0.539/0.602 | 0.4857 | ddr_valid +0.014 |
+| S11 (A6) | todo (1613) | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 | Peor: mezclar todo diluye (SE colapsa) |
+
+Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. Mezcla final tentativa = A2. Propuesto A7 = A2+ddr_valid+eophtha.
+
 **Re-evaluación HPO best en test (sliding-window 256/128)**:
 - **EfficientNet-B2 (HPO #12)**: DDR test (225) mDice 0.431 (MA 0.25 HE 0.38 EX 0.50 SE 0.59), IDRiD test (27) mDice 0.480 (MA 0.29 HE 0.42 EX 0.54 SE 0.67)
 - **DAT-Tiny (HPO #11)**: IDRiD test mDice 0.302 — EfficientNet > DAT también en test

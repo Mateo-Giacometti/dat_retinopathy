@@ -25,10 +25,18 @@ Total train: **1613**. Val externa: maples 53, diaretdb1 61, tjdr 55, tjdr_uwf 5
 |---|---|---|---|---|---|
 | A1 | ddr,idrid | Control (=0.43 hist.) | **0.4186** | 0.282/0.357/0.512/0.523 | 0.4490 |
 | A2 | +tjdr_uwf | ¿UWF ayuda o shift? | **0.4734** | 0.307/0.434/0.522/0.631 | 0.5235 |
-| A3 | +tjdr+tjdr_uwf | TJDR completo | — (train OK, eval pendiente) | — | — |
-| A4 | +eophtha+maples+diaretdb1 | Fuentes occ. chicas | — | — | — |
-| A5 | A4+ddr_valid | Efecto ddr_valid | — | — | — |
-| A6 | todo | Candidato final | — | — | — |
+| A3 | +tjdr+tjdr_uwf | TJDR completo | 0.4483 | 0.307/0.349/0.503/0.634 | 0.4696 |
+| A4 | +eophtha+maples+diaretdb1 | Fuentes occ. chicas | 0.4245 | 0.266/0.360/0.503/0.569 | 0.4741 |
+| A5 | A4+ddr_valid | Efecto ddr_valid | 0.4380 | 0.263/0.348/0.539/0.602 | 0.4857 |
+| A6 | todo | Candidato final | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 |
+
+**Lectura final (2026-09-25 noche)**: A1 reproduce el histórico (0.42≈0.43 ✓).
+**A2 gana con 0.4734 (+0.055)**: solo tjdr_uwf. A3 < A2 → el TJDR Topcon
+degrada (ruido de anotación gruesa). A6 es el PEOR (0.406, SE colapsa
+0.63→0.45): mezclar todo diluye — definiciones de SE/CWS inconsistentes
+entre fuentes + ruido grueso (diaretdb1 círculos, TJDR residual).
+**tjdr_uwf ENTRA** (A2 ≥ A1 ✓); mezcla final tentativa = A2.
+Propuesto (no corrido): A7 = A2 + ddr_valid + eophtha (sumar lo que no resta).
 
 **Lectura parcial (2026-09-25 mañana)**: A1 reproduce el histórico (0.42≈0.43 ✓).
 A2 **+0.055 con solo tjdr_uwf** — el UWF ayuda (SE 0.52→0.63, HE 0.36→0.43);
@@ -36,10 +44,13 @@ criterio de corte superado: tjdr_uwf ENTRA.
 **Incidente**: reboot nocturno (~04:41) mató el runner tras el train de A3;
 se relanzó con `run_ablation_resume.sh` (log `/tmp/ablation2.log`).
 
-## Decisiones (al completar)
+## Decisiones (2026-09-25, ablación completa)
 
-- tjdr_uwf entra solo si A2 ≥ A1.
-- Mezcla final = max mDice test fijo.
+- tjdr_uwf ENTRA (A2 ≥ A1 ✓, +0.055).
+- tjdr Topcon, eophtha, maples, diaretdb1, ddr_valid: aporte ≤0 o negativo
+  en las mezclas probadas → fuera de la mezcla final tentativa (A2).
+- Mezcla final tentativa = **A2** (ddr+idrid+tjdr_uwf, mDice 0.4734).
+- Pendiente propuesto: A7 = A2 + ddr_valid + eophtha.
 
 ## Fixes previos (2026-09-25)
 
