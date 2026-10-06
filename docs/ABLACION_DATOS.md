@@ -30,6 +30,7 @@ Total train: **1613**. Val externa: maples 53, diaretdb1 61, tjdr 55, tjdr_uwf 5
 | A5 | A4+ddr_valid | Efecto ddr_valid | 0.4380 | 0.263/0.348/0.539/0.602 | 0.4857 |
 | A6 | todo | Candidato final | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 |
 | A7 | A2+ddr_valid+eophtha (1274) | Sumar lo que no resta | 0.3999 | 0.268/0.388/0.522/0.422 | 0.4527 |
+| A8 | A2+retles (2276) | Mayor fuente SE/HE | 0.3919 | 0.261/0.320/0.462/0.525 | 0.4172 |
 
 **Lectura final (2026-09-25 noche)**: A1 reproduce el histórico (0.42≈0.43 ✓).
 **A2 gana con 0.4734 (+0.055)**: solo tjdr_uwf. A3 < A2 → el TJDR Topcon
@@ -53,6 +54,9 @@ se relanzó con `run_ablation_resume.sh` (log `/tmp/ablation2.log`).
   al agregar eophtha+ddr_valid).
 - **Mezcla final = A2** (ddr+idrid+tjdr_uwf, 683 train, mDice **0.4734**).
   Checkpoint: `checkpoints/seg_abl_A2/best.pt`.
+- A8 confirma la regla: retles (clusters gruesos + 896²) degrada TODOAS las
+  clases (SE 0.63→0.53, HE 0.43→0.32) → **retles DESCARTADO** del train.
+  Queda documentado como ablación negativa (S13).
 - Hipótesis del mecanismo: fuentes sin SE anotado + CWS inconsistentes
   desplazan el muestreo y diluyen SE/HE; el volumen no compensa.
 

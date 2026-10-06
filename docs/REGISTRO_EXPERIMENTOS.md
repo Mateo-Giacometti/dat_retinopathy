@@ -86,6 +86,7 @@ EfficientNet (0.3816) > DAT (0.3788) en val, y **0.43 vs 0.35 en test** — CNN 
 | S10 (A5) | A4+ddr_valid (1173) | 0.4380 | 0.263/0.348/0.539/0.602 | 0.4857 | ddr_valid +0.014 |
 | S11 (A6) | todo (1613) | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 | Peor: mezclar todo diluye (SE colapsa) |
 | S12 (A7) | A2+ddr_valid+eophtha (1274) | 0.3999 | 0.268/0.388/0.522/0.422 | 0.4527 | Tampoco suma; SE 0.63→0.42 |
+| S13 (A8) | A2+retles (2276) | 0.3919 | 0.261/0.320/0.462/0.525 | 0.4172 | Degrada todo; retles descartado |
 
 Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. Mezcla final = A2 (0.4734).
 
