@@ -1,9 +1,9 @@
 """Integrar Retinal-Lesions a seg_fullres (todo a train, test fijo intacto).
 
-NOTA DE ORIGEN: el directorio data/fgadr/ NO contiene FGADR Seg-set sino
-Retinal-Lesions (Wei et al., ICPR 2020): 1593 imagenes 896x896 + carpeta
-lesion_segs_896x896/{id}/{lesion}.png + dr_grades.csv. Se registra como
-dataset 'retles' (no 'fgadr') para no falsear procedencia.
+Fuente: Retinal-Lesions (Wei et al., ICPR 2020), acceso aprobado por
+Prof. Xirong Li (RUC AIMC-Lab) para esta tesis (uso academico, prohibida
+redistribucion). Vive en data/retles/. FGADR Seg-set (Zhou et al., IIAI)
+es OTRO dataset, aun pendiente de respuesta: no confundir.
 
 Mapeo: microaneurysm->MA(0), retinal_hemorrhage->HE(1),
 hard_exudate->EX(2), cotton_wool_spots->SE(3).
@@ -15,7 +15,8 @@ Caveat MAPLES-DR: anotaciones en clusters gruesos -> calidad train-only.
 
 Salida: seg_fullres/retles/train + append idempotente a seg_fullres_train.csv.
 
-Cita: Wei et al., Learn to Segment Retinal Lesions and Beyond, ICPR 2020.
+Cita oficial (mail de aprobacion): Wei et al., Learn to Segment Retinal Lesions
+and Beyond, ICPR 2020, pp. 7403-7410, doi:10.1109/ICPR48806.2021.9412088.
 
 Uso: python scripts/prepare_retles.py [--qc]
 """
@@ -35,7 +36,7 @@ from scripts.prepare_seg_data import (  # noqa: E402
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'data/fgadr')  # nombre historico; contenido = Retinal-Lesions
+SRC = os.path.join(ROOT, 'data/retles')
 OUT = os.path.join(ROOT, 'data/processed/seg_fullres/retles/train')
 TRAIN_CSV = os.path.join(ROOT, 'data/splits/seg_fullres_train.csv')
 
