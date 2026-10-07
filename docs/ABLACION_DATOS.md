@@ -48,16 +48,21 @@ se relanzó con `run_ablation_resume.sh` (log `/tmp/ablation2.log`).
 
 ## Optimizaciones sobre A2 (2026-10-06, en curso)
 
-Regla de corte: entra solo si mDice test ≥ 0.4734 (pipeline O corriendo,
-log `/tmp/opt.log`).
+Regla de corte: entra solo si mDice test ≥ 0.4734. Optimizaciones O1–O5
+finalizadas 2026-10-07 (solo O4-TTA superó; ver tabla).
 
 | Run | Cambio | mDice test | MA/HE/EX/SE | Estado |
 |---|---|---|---|---|
 | O4 | TTA flips en eval (sin reentreno) | **0.4814** | 0.302/0.439/0.533/0.652 | ✅ +0.008 gratis, adoptado en eval |
-| O1 | Sampling two-stage por clase [0.4,0.2,0.2,0.2] | — | — | corriendo |
-| O2 | focal_alpha+pesos Dice inv-frec ([2.537,0.179,0.289,0.995] media 1) | — | — | pendiente |
-| O3 | Backbone EfficientNet-B4 (17.6M, batch 10) | — | — | pendiente |
-| O5 | Copy-paste lesiones p=0.3 sobre fondos | — | — | pendiente |
+| O1 | Sampling two-stage por clase [0.4,0.2,0.2,0.2] | 0.4274 | 0.265/0.381/0.469/0.595 | ❌ MA empeora (0.31→0.27) |
+| O2 | focal_alpha+pesos Dice inv-frec | 0.3845 | 0.255/0.305/0.421/0.557 | ❌ degrada todo |
+| O3 | Backbone EfficientNet-B4 (17.6M, batch 10) | 0.4168 | 0.290/0.371/0.500/0.506 | ❌ sin ganancia (lr no retuneado) |
+| O5 | Copy-paste lesiones p=0.3 | 0.3440 | 0.258/0.270/0.466/0.381 | ❌ SE colapsa; pegado crudo ≠ realista |
+
+**Cierre optimizaciones (2026-10-07)**: ningún reentreno supera A2.
+Sistema final = **A2 + TTA → mDice 0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652).
+Lección: con 683 imgs coherentes, el cuello es representación de MA
+(objeto 3-8 px), no exposición ni capacidad — O1/O2/O3/O5 mueven lo segundo.
 
 ## Decisiones (2026-09-25 noche, ablación completa + A7)
 

@@ -87,6 +87,11 @@ EfficientNet (0.3816) > DAT (0.3788) en val, y **0.43 vs 0.35 en test** — CNN 
 | S11 (A6) | todo (1613) | 0.4060 | 0.271/0.363/0.536/0.454 | 0.4913 | Peor: mezclar todo diluye (SE colapsa) |
 | S12 (A7) | A2+ddr_valid+eophtha (1274) | 0.3999 | 0.268/0.388/0.522/0.422 | 0.4527 | Tampoco suma; SE 0.63→0.42 |
 | S13 (A8) | A2+retles (2276) | 0.3919 | 0.261/0.320/0.462/0.525 | 0.4172 | Degrada todo; retles descartado |
+| S14 (O4) | TTA flips sobre A2 (sin reentreno) | **0.4814** | 0.302/0.439/0.533/0.652 | — | +0.008 gratis, adoptado |
+| S15 (O1) | Sampling two-stage MA 0.4 | 0.4274 | 0.265/0.381/0.469/0.595 | 0.4134 | MA empeora; fuera |
+| S16 (O2) | focal_alpha + Dice inv-frec | 0.3845 | 0.255/0.305/0.421/0.557 | 0.4287 | Degrada todo; fuera |
+| S17 (O3) | EfficientNet-B4 | 0.4168 | 0.290/0.371/0.500/0.506 | 0.4432 | Sin ganancia; fuera |
+| S18 (O5) | Copy-paste p=0.3 | 0.3440 | 0.258/0.270/0.466/0.381 | 0.3821 | SE colapsa; fuera |
 
 Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. Mezcla final = A2 (0.4734).
 
