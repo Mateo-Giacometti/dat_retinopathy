@@ -42,6 +42,7 @@ class PatchDataset(Dataset):
         self.n_classes = n_classes
         self.rng = random.Random(seed)
         self.copypaste_prob = float(copypaste_prob)  # O5: pegar lesiones de otra imagen
+        self._len = len(self.pairs) * patches_per_image
         if class_weights is not None:
             w = np.array(class_weights, dtype='float64')
             self.class_weights = w / w.sum()
