@@ -46,6 +46,19 @@ criterio de corte superado: tjdr_uwf ENTRA.
 **Incidente**: reboot nocturno (~04:41) mató el runner tras el train de A3;
 se relanzó con `run_ablation_resume.sh` (log `/tmp/ablation2.log`).
 
+## Optimizaciones sobre A2 (2026-10-06, en curso)
+
+Regla de corte: entra solo si mDice test ≥ 0.4734 (pipeline O corriendo,
+log `/tmp/opt.log`).
+
+| Run | Cambio | mDice test | MA/HE/EX/SE | Estado |
+|---|---|---|---|---|
+| O4 | TTA flips en eval (sin reentreno) | **0.4814** | 0.302/0.439/0.533/0.652 | ✅ +0.008 gratis, adoptado en eval |
+| O1 | Sampling two-stage por clase [0.4,0.2,0.2,0.2] | — | — | corriendo |
+| O2 | focal_alpha+pesos Dice inv-frec ([2.537,0.179,0.289,0.995] media 1) | — | — | pendiente |
+| O3 | Backbone EfficientNet-B4 (17.6M, batch 10) | — | — | pendiente |
+| O5 | Copy-paste lesiones p=0.3 sobre fondos | — | — | pendiente |
+
 ## Decisiones (2026-09-25 noche, ablación completa + A7)
 
 - tjdr_uwf ENTRA (A2 ≥ A1 ✓, +0.055).
