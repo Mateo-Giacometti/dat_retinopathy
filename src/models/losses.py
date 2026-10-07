@@ -43,12 +43,18 @@ class DiceLoss(nn.Module):
 
     - Binario (C=1):   seg_logits [B,1,H,W], targets [B,H,W] uint8.
     - Multi-clase (C>1): seg_logits [B,C,H,W], targets [B,H,W] long -> one-hot.
+    - class_weights: tensor [C] opcional para ponderar el Dice por clase (O2).
     """
 
-    def __init__(self, smooth: float = 1.0, mode: str = 'binary'):
+    def __init__(self, smooth: float = 1.0, mode: str = 'binary',
+                 class_weights=None):
         super().__init__()
         self.smooth = smooth
         self.mode = mode  # 'binary' | 'multiclass'
+        if class_weights is not None and not torch.is_tensor(class_weights):
+            class_weights = torch.tensor(class_weights, dtype=torch.float32)
+        self.register_buffer('class_weights',
+                             class_weights if torch.is_tensor(class_weights) else None)
 
     def forward(self, seg_logits: torch.Tensor,
                 seg_targets: torch.Tensor) -> torch.Tensor:
@@ -72,21 +78,33 @@ class DiceLoss(nn.Module):
         inter = (p * t).sum(2)
         denom = p.sum(2) + t.sum(2)
         dice = (2.0 * inter + self.smooth) / (denom + self.smooth)
-        return 1.0 - dice.mean()
+        per_class = 1.0 - dice.mean(0)  # [C]
+        if self.class_weights is not None:
+            w = self.class_weights.to(seg_logits.device)
+            return (per_class * (w / w.sum() * C)).mean()
+        return per_class.mean()
 
 
 class FocalDiceLoss(nn.Module):
     """Combinacion Focal (multiclass) + Dice. Pesos: 0.4 Focal + 0.6 Dice
-    (proporcion de Multi-Resolution Feature Stem, 2026)."""
+    (proporcion de Multi-Resolution Feature Stem, 2026).
+    O2: focal_alpha [C] pondera el Focal por clase; dice_weights [C]
+    pondera el Dice por clase."""
 
     def __init__(self, gamma: float = 2.0, dice_weight: float = 0.6,
-                 focal_weight: float = 0.4, n_classes: int = 5):
+                 focal_weight: float = 0.4, n_classes: int = 5,
+                 focal_alpha=None, dice_weights=None):
         super().__init__()
-        self.dice = DiceLoss(mode='multiclass' if n_classes > 1 else 'binary')
+        self.dice = DiceLoss(mode='multiclass' if n_classes > 1 else 'binary',
+                             class_weights=dice_weights)
         self.dice_weight = dice_weight
         self.focal_weight = focal_weight
         self.gamma = gamma
         self.n_classes = n_classes
+        if focal_alpha is not None and not torch.is_tensor(focal_alpha):
+            focal_alpha = torch.tensor(focal_alpha, dtype=torch.float32)
+        self.register_buffer('focal_alpha',
+                             focal_alpha if torch.is_tensor(focal_alpha) else None)
 
     def forward(self, seg_logits, seg_targets):
         dice = self.dice(seg_logits, seg_targets)
@@ -97,5 +115,8 @@ class FocalDiceLoss(nn.Module):
             ce = F.binary_cross_entropy_with_logits(seg_logits[:, 0], seg_targets.float(),
                                                     reduction='none')
         pt = torch.exp(-ce)
-        focal = ((1 - pt) ** self.gamma * ce).mean()
+        focal = ((1 - pt) ** self.gamma * ce)
+        if self.focal_alpha is not None:
+            focal = self.focal_alpha.to(seg_logits.device)[seg_targets.long()] * focal
+        focal = focal.mean()
         return self.dice_weight * dice + self.focal_weight * focal

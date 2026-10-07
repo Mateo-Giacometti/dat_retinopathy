@@ -26,8 +26,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = ['bg', 'MA', 'HE', 'EX', 'SE']
 
 
-def sliding_window_predict(model, img, patch_size=256, stride=128, device='cuda'):
-    """Promedia predicciones softmax de ventanas solapadas. Retorna [C, H, W] probs."""
+def sliding_window_predict(model, img, patch_size=256, stride=128, device='cuda',
+                           tta=False):
+    """Promedia predicciones softmax de ventanas solapadas. Retorna [C, H, W] probs.
+    tta: promedia {orig, flipH, flipV, flipHV} por ventana (Ayhan et al. 2020)."""
     H, W = img.shape[:2]
     mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
     std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
@@ -54,6 +56,16 @@ def sliding_window_predict(model, img, patch_size=256, stride=128, device='cuda'
                 with torch.autocast('cuda', dtype=torch.bfloat16):
                     logits = model(x)  # [1, 5, 256, 256]
                 probs = F.softmax(logits.float(), dim=1)[0].cpu().numpy()
+                if tta:
+                    # flips H/V/HV: inferir flippeado y deshacer
+                    acc = probs.copy()
+                    for flip_d in ([2], [3], [2, 3]):
+                        xf = torch.flip(x, dims=flip_d)
+                        with torch.autocast('cuda', dtype=torch.bfloat16):
+                            lf = model(xf)
+                        pf = F.softmax(lf.float(), dim=1)[0].cpu().numpy()
+                        acc += np.flip(pf, axis=tuple(d - 1 for d in flip_d))
+                    probs = acc / 4.0
                 accum[:, y0:y0 + patch_size, x0:x0 + patch_size] += probs
                 count[y0:y0 + patch_size, x0:x0 + patch_size] += 1
 
@@ -77,7 +89,7 @@ def dice_iou_aupr(pred, gt, prob=None):
     return dice, iou, aupr
 
 
-def evaluate_sets(model, datasets, split, patch_size, stride, device):
+def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False):
     """Evalua sliding-window sobre datasets dados. Devuelve dict de promedios."""
     results = {n: {'dice': [], 'iou': [], 'aupr': []} for n in NAMES[1:]}
     results['mean'] = {'dice': [], 'iou': [], 'aupr': []}
@@ -95,7 +107,8 @@ def evaluate_sets(model, datasets, split, patch_size, stride, device):
             if img is None:
                 continue
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-            probs = sliding_window_predict(model, img, patch_size, stride, device)
+            probs = sliding_window_predict(model, img, patch_size, stride, device,
+                                             tta=tta)
             pred = probs.argmax(0)  # [H,W] 0..4
 
             gt_arr = np.load(os.path.join(mask_dir, f'{name}.npy'))  # (4, H, W)
@@ -148,6 +161,8 @@ def main():
     ap.add_argument('--datasets', default=None,
                     help='lista coma-separada; default=test fijo de seg_fullres_test.csv. '
                          'Ej. maples,diaretdb1,tjdr,tjdr_uwf para val externa.')
+    ap.add_argument('--tta', action='store_true',
+                    help='test-time augmentation (flips H/V/HV promediados)')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
 
@@ -173,7 +188,8 @@ def main():
     print(f'datasets a evaluar: {datasets}')
 
     results = evaluate_sets(model, datasets, args.split,
-                            args.patch_size, args.stride, device)
+                            args.patch_size, args.stride, device,
+                            tta=args.tta)
     summary = summarize(results)
 
     out = args.out or os.path.join(os.path.dirname(args.checkpoint),

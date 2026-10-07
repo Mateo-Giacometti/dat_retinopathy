@@ -54,17 +54,17 @@ class DATExtractor(nn.Module):
 
 
 class EffNetExtractor(nn.Module):
-    """EfficientNet-B2 via timm features_only."""
+    """EfficientNet-BN via timm features_only (O3: B4)."""
 
-    def __init__(self, pretrained: bool = True):
+    def __init__(self, model_name: str = 'efficientnet_b2', pretrained: bool = True):
         super().__init__()
         import timm
         # out_indices 1..4 -> strides 4,8,16,32 (saltea el stem stride 2)
         self.enc = timm.create_model(
-            'efficientnet_b2', pretrained=pretrained,
+            model_name, pretrained=pretrained,
             features_only=True, out_indices=(1, 2, 3, 4),
         )
-        # EfficientNet-B2 canales stride 4,8,16,32 (out_indices 1..4)
+        # canales stride 4,8,16,32 (out_indices 1..4)
         self.out_channels = tuple(self.enc.feature_info[i + 1]['num_chs'] for i in range(4))
 
     def forward(self, x):
@@ -86,8 +86,8 @@ class Segmenter(nn.Module):
         super().__init__()
         if encoder == 'dat_tiny':
             self.encoder = DATExtractor(pretrained_path=dat_pretrained)
-        elif encoder == 'efficientnet_b2':
-            self.encoder = EffNetExtractor(pretrained=True)
+        elif encoder.startswith('efficientnet_'):
+            self.encoder = EffNetExtractor(model_name=encoder, pretrained=True)
         else:
             raise ValueError(f'encoder desconocido: {encoder}')
         self.fpn = FPNHead(in_channels=self.encoder.out_channels,

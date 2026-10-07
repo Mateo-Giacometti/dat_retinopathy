@@ -188,11 +188,15 @@ def main():
 
     patch_size = cfg['data'].get('patch_size', 256)
     patches_per_image = cfg['data'].get('patches_per_image', 12)
+    class_weights = cfg['data'].get('class_weights', None)  # O1: two-stage por clase
+    copypaste_prob = cfg['data'].get('copypaste_prob', 0.0)  # O5
     train_ds = PatchDataset(train_pairs, patch_size=patch_size,
                             patches_per_image=patches_per_image,
                             lesion_prob=0.70,
                             transform=get_patch_transforms(patch_size, train=True),
-                            n_classes=cfg['model'].get('n_classes', 5))
+                            n_classes=cfg['model'].get('n_classes', 5),
+                            class_weights=class_weights,
+                            copypaste_prob=copypaste_prob)
     val_ds = PatchDataset(val_pairs, patch_size=patch_size,
                           patches_per_image=4,  # menos parches en val para estabilidad
                           lesion_prob=0.50,  # mas background en val
@@ -219,7 +223,9 @@ def main():
 
     criterion = FocalDiceLoss(n_classes=cfg['model'].get('n_classes', 5),
                               dice_weight=cfg['train'].get('dice_weight', 0.6),
-                              focal_weight=cfg['train'].get('focal_weight', 0.4))
+                              focal_weight=cfg['train'].get('focal_weight', 0.4),
+                              focal_alpha=cfg['train'].get('focal_alpha', None),
+                              dice_weights=cfg['train'].get('dice_weights', None))
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg['train']['lr'],
                                   weight_decay=cfg['train'].get('weight_decay', 1e-4))
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
