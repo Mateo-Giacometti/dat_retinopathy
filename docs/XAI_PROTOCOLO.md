@@ -196,3 +196,57 @@ exploratorio y se reporta en `docs/XAI_EVALUACION.md`.
 incorporan para accuracy/QWK y para el flag `correct`. El subset de fidelidad
 DDR se mantiene uniforme (no estratificado) para preservar la comparación
 pareada X0/X1; su distribución por grado se reporta como limitación.
+
+---
+
+## Enmienda 3 — 2026-10-22 (X0-bis: validez y subconjuntos)
+
+**Objetivo**: reencuadrar la evaluación X0 considerando el domain shift de IDRiD.
+X0-bis es descriptivo: **no cambia el método final, el checkpoint ni el gate de
+X1**. Se pre-registra antes de ejecutar los análisis.
+
+### Subconjuntos fijos
+
+| Dataset | Subset | Uso |
+|---|---|---|
+| IDRiD | all (81) | descriptivo |
+| IDRiD | RD≥1 (57) | **localización primaria IDRiD / stress test** |
+| IDRiD | correct (18) | exploratorio (solo grados 2–3) |
+| IDRiD | correct ∩ RD≥1 (18) | exploratorio |
+| DDR | all con label (223) | localización/fidelidad descriptiva |
+| DDR | correct (139) | **fidelidad primaria a la decisión** |
+| DDR | RD≥1 (223) | localización |
+| Fidelidad | subset X0 (50+50) | primaria, igual que X0 |
+
+### Roles de benchmark
+
+1. **DDR primario para fidelidad a la decisión**: 223 labels, 139 correctos,
+   QWK 0.475.
+2. **IDRiD RD≥1 primario para localización/stress test**: máscaras finas,
+   57 imágenes, caveat de domain shift.
+3. **IDRiD correct (18) solo exploratorio**: n chico y sesgo de grados 2–3.
+4. No se mezclan subsets para elegir el resultado favorable: se reportan todos.
+
+### Análisis
+
+- Validez del clasificador: accuracy, QWK, confusión, recall y predicción
+  dominante por grado.
+- Métricas X0 por subset: PG, EPG, Dice@10%, coverage, deletion, insertion,
+  ROAD, con IC bootstrap y comparaciones pareadas vs `density_cam`.
+- Análisis por grado verdadero (0–4), marcando grado 0 como “sin lesiones”.
+- **Oracle**: mapas con `target=grado verdadero` en IDRiD y DDR, comparados con
+  `target=predicho` en localización.
+- Estabilidad de ranking entre subsets (Spearman/Kendall descriptivo).
+- Holm dentro de cada subset/métrica; todo el análisis de subsets es
+  exploratorio/descriptivo, no confirmatorio.
+
+### Criterio de cierre
+
+- Tablas por subset/grado con n e IC.
+- Oracle predicho vs verdadero.
+- Tabla de estabilidad de ranking.
+- Decisión de benchmark documentada.
+- `docs/XAI_EVALUACION.md`, `docs/REGISTRO_EXPERIMENTOS.md` y `HANDOVER.md`
+  actualizados.
+
+**No se toca** `density_cam` ni el gate X1. X1-A/B/C sigue FAIL.
