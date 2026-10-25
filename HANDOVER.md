@@ -1,6 +1,6 @@
 # Handover — Estado del proyecto para próxima sesión
 
-> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD**: `18e3349` (31 commits, 28 ahead de `origin/main`)
+> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD**: `321e78a` (34 commits, 31 ahead de `origin/main`)
 > **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo**: build
 > **Nota**: este archivo reemplaza el handover del 2025-09-05 (desactualizado). El detalle experimental completo está en `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md` y `docs/ABLACION_DATOS.md`.
 
@@ -14,6 +14,7 @@
 | Rigor estadístico | bootstrap por paciente (2000 réplicas) | QWK IC95% 0.815 [0.787,0.841] / 0.900 [0.891,0.908] / 0.827 [0.803,0.848]; ΔAUC<10pp PASS 4/4 | `checkpoints/calibration/bootstrap_report.json` |
 | Deform-CAM (X0) | `checkpoints/dat_tiny_512/xai_v2/` | `density_cam` PG **0.432** / EPG **0.174** (IDRiD), PG 0.280 / EPG 0.103 (DDR); ROAD 0.114 / 0.207; IG PG 0.741/0.524 | `x0_report.json` |
 | Validez XAI | — | IDRiD accuracy 0.222 / QWK 0.002 (domain shift); DDR 0.623 / 0.475; caveat central en `docs/XAI_EVALUACION.md` | `x0_report.json` |
+| Deform-CAM v2 (X1) | `checkpoints/dat_tiny_512/xai_v2/` | A/B/C **no superan** a `density_cam`: gate 0/4 ambos datasets; se conserva `density_cam` | `x1_report.json`, `x1_gate.json` |
 | Segmentación final | `checkpoints/seg_abl_A2/best.pt` + TTA | mDice test **0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652); externa (A2 sin TTA) 0.5235 | `eval_test_tta.json` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
@@ -70,7 +71,7 @@
 3. **Fase F — escritura**: sección de calibración/referral + figuras finales (reliability, risk-coverage, ablación).
 4. **Opcional**: threshold tuning ordinal para QWK (no implementado; CPU, barato).
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
-6. **X1 — Deform-CAM v2**: A/B/C implementados en `src/xai/deform_cam_v2.py` y `scripts/eval_xai_v2.py`; falta correr la ablación y cerrar el gate. La evaluación X0 está cerrada; ver `docs/XAI_EVALUACION.md`.
+6. **X1 — Deform-CAM v2 (cerrado, negativo)**: A/B/C evaluados; gate FAIL 0/4. `x1_a` sube PG pero cae EPG/insertion/ROAD; offset es complementario (DAS 2.7×/5.4× azar) pero no localiza. Se conserva `density_cam`. Ver `docs/XAI_EVALUACION.md` y `docs/REGISTRO_EXPERIMENTOS.md`.
 7. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
 ## 6. Comandos de verificación rápida
@@ -105,7 +106,7 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 
 ## 7. Estado de git
 
-`main` limpio. 31 commits, 28 ahead de `origin/main`. Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
+`main` limpio. 34 commits, 31 ahead de `origin/main` (antes del commit de X1). Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
 
 ## 8. Notas para el tutor
 

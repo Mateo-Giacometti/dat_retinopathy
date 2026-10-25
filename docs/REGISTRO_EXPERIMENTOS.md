@@ -143,6 +143,35 @@ Hallazgos:
 - Target=grado real en IDRiD (exploratorio): `density_cam` PG 0.284 / EPG 0.132;
   en RD≥1 PG 0.404 / EPG 0.177 (vs 0.491/0.184 con target predicho).
 
+### X1 — Deform-CAM v2 (ablación negativa, 2026-10-22)
+
+Variantes: A = atención ponderada por gradiente; B = A + Deform-Rollout;
+C = offset field; C_full = A+B+C. Reporte: `checkpoints/dat_tiny_512/xai_v2/x1_report.json`.
+
+| Dataset | Run | PG ↑ | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ |
+|---|---|---:|---:|---:|---:|---:|
+| IDRiD | x1_0 density_cam | 0.432 | **0.174** | **0.128** | **0.426** | **0.116** |
+| IDRiD | x1_a + grad | **0.457** | 0.092 | 0.127 | 0.371 | 0.152 |
+| IDRiD | x1_b + rollout | 0.395 | 0.088 | 0.127 | 0.370 | 0.151 |
+| IDRiD | x1_c offset | 0.000 | 0.041 | 0.154 | 0.357 | 0.186 |
+| IDRiD | x1_c_full | 0.012 | 0.080 | 0.132 | 0.371 | 0.153 |
+| DDR | x1_0 density_cam | 0.280 | **0.103** | **0.191** | **0.452** | **0.206** |
+| DDR | x1_a + grad | **0.311** | 0.055 | 0.211 | 0.364 | 0.241 |
+| DDR | x1_b + rollout | 0.302 | 0.051 | 0.212 | 0.363 | 0.242 |
+| DDR | x1_c offset | 0.000 | 0.022 | 0.234 | 0.361 | 0.281 |
+| DDR | x1_c_full | 0.036 | 0.043 | 0.214 | 0.366 | 0.247 |
+
+Gate pre-registrado (≥2/4 métricas primarias + PG drop ≤0.03): **FAIL 0/4**
+en ambos datasets (`x1_gate.json`). D/E/F no se ejecutaron.
+
+DAS (offset field): energía dentro de lesión 0.041 IDRiD / 0.022 DDR, sobre
+azar 2.70× / 5.44×; MA 0.0014 / 0.0008, sobre azar 1.42× / 3.98×. El offset
+captura lesiones grandes, no microlesiones.
+
+Conclusión: el CAM clase-discriminativo es esencial; reemplazar densidad por
+gradiente concentra la masa (sube PG, baja EPG/insertion) y el offset solo no
+localiza. Se conserva `density_cam`.
+
 ---
 
 ## Análisis HPO-Seg DAT — ¿Conviene ejecutarlo?

@@ -8,9 +8,9 @@
 - [x] X0 — mapas cacheados (IDRiD 81 + DDR 225)
 - [x] X0 — métricas, sanity checks, estabilidad y reporte
 - [x] X0 — análisis y figuras
-- [ ] X1 — etapa A/B/C
-- [ ] X1 — gate
-- [ ] X1 — etapa D/E/F
+- [x] X1 — etapa A/B/C (negativa)
+- [x] X1 — gate (FAIL)
+- [x] X1 — etapa D/E/F (no ejecutada por gate)
 - [ ] Revisión humana
 
 ## 1. Setup
@@ -192,38 +192,79 @@ Generadas en `checkpoints/dat_tiny_512/xai_v2/figs/`:
 - `x0_curves.png`
 - `x0_stability.png`
 - `x0_per_lesion.png`
+- `x1_ablation.png`
+- `x1_das.png`
 
 ## 3. X1 — Deform-CAM v2
 
 ### 3.1 Ablación
 
-| Run | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ | PG ↑ | Runtime |
-|---|---:|---:|---:|---:|---:|---:|
-| X1-0 density_cam | | | | | | |
-| X1-A + gradient | | | | | | |
-| X1-B + rollout | | | | | | |
-| X1-C + offset | | | | | | |
-| X1-D + contrastivo | | | | | | |
-| X1-E + multi-escala | | | | | | |
-| X1-F + consistencia | | | | | | |
+**IDRiD** (localización n=81; fidelidad n=50; ROAD n=25):
+
+| Run | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ | PG ↑ |
+|---|---:|---:|---:|---:|---:|
+| X1-0 density_cam | **0.174** | **0.128** | **0.426** | **0.116** | 0.432 |
+| X1-A + gradient | 0.092 | 0.127 | 0.371 | 0.152 | **0.457** |
+| X1-B + rollout | 0.088 | 0.127 | 0.370 | 0.151 | 0.395 |
+| X1-C + offset | 0.041 | 0.154 | 0.357 | 0.186 | 0.000 |
+| X1-C full (A+B+C) | 0.080 | 0.132 | 0.371 | 0.153 | 0.012 |
+
+**DDR** (localización n=225; fidelidad n=50; ROAD n=25):
+
+| Run | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ | PG ↑ |
+|---|---:|---:|---:|---:|---:|
+| X1-0 density_cam | **0.103** | **0.191** | **0.452** | **0.206** | 0.280 |
+| X1-A + gradient | 0.055 | 0.211 | 0.364 | 0.241 | **0.311** |
+| X1-B + rollout | 0.051 | 0.212 | 0.363 | 0.242 | 0.302 |
+| X1-C + offset | 0.022 | 0.234 | 0.361 | 0.281 | 0.000 |
+| X1-C full (A+B+C) | 0.043 | 0.214 | 0.366 | 0.247 | 0.036 |
+
+- X1-D (contrastivo), X1-E (multi-escala) y X1-F (consistencia con segmentador)
+  **no se ejecutaron**: el gate de A+B+C falló.
+- Sanity (10 imágenes): x1_a −0.032, x1_b −0.028, x1_c 0.007, x1_c_full −0.019;
+  todos dependen del modelo random (pasan), pero su estabilidad es peor:
+  flip H 0.559/0.549/0.480/0.540 vs x1_0 0.779.
+- Runtime: la generación v2 (1 forward + backward por bloque) fue ~21 s para
+  306 imágenes × 4 variantes; no es el factor del gate.
 
 ### 3.2 DAS (offset field)
 
-| Dataset | DAS_energy ↑ | DAS_ratio ↑ | DAS_MA ↑ | n |
-|---|---:|---:|---:|---:|
-| IDRiD | | | | |
-| DDR | | | | |
+| Dataset | DAS_energy ↑ | Chance (área lesión) | DAS_energy/chance ↑ | DAS_ratio ↑ | DAS_MA ↑ | DAS_MA/chance ↑ |
+|---|---:|---:|---:|---:|---:|---:|
+| IDRiD | 0.041 | 0.026 | 2.70 | 2.79 | 0.0014 | 1.42 |
+| DDR | 0.022 | 0.011 | 5.44 | 5.54 | 0.0008 | 3.98 |
+
+El campo de offsets se concentra en lesiones por encima del azar (2.7× IDRiD,
+5.4× DDR), pero en MA apenas supera el azar en IDRiD (1.42×). Es evidencia de que
+el desplazamiento deformable captura lesiones grandes, no microlesiones.
 
 ### 3.3 Consistencia con segmentador
 
-| Dataset | IoU top-10% ↑ | Energy overlap ↑ | Discrepancia ↓ |
-|---|---:|---:|---:|
-| IDRiD | | | |
-| DDR | | | |
+No ejecutada: el gate de X1-A/B/C falló antes de esta etapa (protocolo, sección 8.2).
+Queda como trabajo futuro.
 
 ### 3.4 Decisión del gate
 
-- Pendiente.
+**FALLA en ambos datasets.** Para `x1_c_full` vs `x1_0`:
+
+| Dataset | Métricas primarias mejoradas | PG drop | Gate |
+|---|---:|---:|---|
+| IDRiD | 0/4 | 0.420 | ❌ |
+| DDR | 0/4 | 0.244 | ❌ |
+
+`x1_a` mejora levemente PG (+0.025 IDRiD, +0.031 DDR), pero cae fuerte en EPG
+(0.174→0.092; 0.103→0.055), insertion (0.426→0.371; 0.452→0.364) y ROAD
+(0.116→0.152; 0.206→0.241). El rollout no cambia el patrón. El offset solo
+tiene PG 0 y EPG 0.041/0.022; no es un mapa de localización.
+
+**Diagnóstico**: el término CAM clase-discriminativo de `density_cam` es
+esencial. Reemplazar la densidad por atención ponderada por gradiente concentra
+la masa en pocos puntos (sube PG, baja EPG/insertion) y pierde la cobertura de
+lesiones. El campo de offsets es evidencia complementaria (DAS > azar), no una
+explicación localizadora por sí mismo.
+
+**Decisión**: se conserva `density_cam` como método final. X1-A/B/C queda como
+ablación negativa documentada; D/E/F no se ejecutan.
 
 ## 4. Conclusiones X0
 
@@ -241,6 +282,20 @@ Generadas en `checkpoints/dat_tiny_512/xai_v2/figs/`:
 6. **Caveat de validez**: en IDRiD el clasificador predice mayormente grado 3
    (QWK ≈ 0.002). Los resultados X0 son válidos como explicación de la decisión
    del modelo y localización de lesiones, no como validación del grado real.
+
+## 4b. Conclusiones X1
+
+1. **El gate falló**: ningún componente de A/B/C mejora ≥2 métricas primarias.
+2. La ponderación por gradiente mejora PG pero destruye EPG/insertion/ROAD:
+   apunta a un píxel, no cubre la lesión.
+3. El rollout no aporta; el offset field es complementario (DAS 2.7×/5.4× sobre
+   azar) pero no localiza lesiones por sí solo, y en MA apenas supera el azar
+   (1.42× IDRiD).
+4. El CAM clase-discriminativo es el componente que sostiene la localización y
+   la fidelidad de `density_cam`.
+5. Resultado negativo valioso: no conviene reemplazar la densidad por gradiente
+   ni sumar offset con λ=1. Una línea futura sería un gate aprendido o un
+   término auxiliar pequeño, pero requeriría un protocolo nuevo.
 
 ## 5. Limitaciones y resultados negativos
 
