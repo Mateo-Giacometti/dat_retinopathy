@@ -1,0 +1,31 @@
+run_name: seg_hrfpn_384
+seed: 42
+data:
+  seg_root: data/processed/seg_fullres
+  patch_size: 384
+  patches_per_image: 10
+  lesion_prob: 0.70
+  num_workers: 8
+  val_csv: data/splits/seg_fullres_val.csv
+  datasets:
+  - ddr
+  - idrid
+  - tjdr_uwf
+model:
+  encoder: efficientnet_b2
+  decoder: hrfpn
+  n_classes: 5
+  fpn_channels: 128
+  init_from: checkpoints/seg_abl_A2_val/best.pt
+train:
+  epochs: 40
+  batch_size: 4
+  lr: 0.00015
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  amp: true
+  early_stop_patience: 8
+  grad_clip: 1.0
+  dice_weight: 0.6
+  focal_weight: 0.4
+  focal_gamma: 2.0

@@ -49,6 +49,24 @@ checkpoint. Los 0.4814 de A2+TTA son optimistas.
 
 Regla: tuning en val; test una vez con la mejor config.
 
+### E0-A2-val — log de entrenamiento
+
+| Época | loss | val mDice (parches) |
+|---:|---:|---:|
+| 1 | 0.2584 | 0.3881 |
+| 2 | 0.1867 | 0.3876 |
+| 3 | 0.1732 | 0.3872 |
+| 4 | 0.1570 | 0.3891 |
+| 5 | 0.1507 | 0.3864 |
+| 6 | 0.1460 | 0.3871 |
+| 7 | 0.1434 | 0.3893 |
+| 8 | 0.1393 | 0.3897 |
+| 9 | 0.1368 | **0.3903** |
+| 10 | 0.1305 | 0.3868 |
+
+El checkpoint `seg_abl_A2_val/best.pt` se guarda con el mejor val patch.
+El test se evalúa una sola vez al cerrar E1/E2.
+
 ## E2 — HRDecoder / MA two-stage
 
 | ID | Experimento | Estado |
@@ -65,10 +83,11 @@ Gates:
 
 | ID | Fecha | Config/cambio | Val mDice | Test mDice | MA test | Nota |
 |---|---|---|---:|---:|---:|---|
-| E0-A2-val | 2026-10-25 | A2 + val real | pendiente | pendiente | pendiente | corrige leakage |
+| E0-A2-val | 2026-10-25 | A2 + val real | **0.3903** (ep.9) | pendiente | pendiente | corrige leakage |
 | S1.1 | — | TTA flips | — | — | — | — |
 | S1.2 | — | patch/stride | — | — | — | — |
 | S1.3 | — | thresholds | — | — | — | — |
+| E2-HRF | — | HR-FPN 384/512 | — | — | — | código listo |
 
 ## Reproducibilidad
 

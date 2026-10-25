@@ -73,6 +73,37 @@ def sliding_window_predict(model, img, patch_size=256, stride=128, device='cuda'
     return accum / count  # [C, H, W]
 
 
+def sliding_window_predict_scales(model, img, patch_size=256, stride=128,
+                                  device='cuda', tta=False, scales=None):
+    """Promedia sliding-window sobre varias escalas de imagen."""
+    if not scales:
+        return sliding_window_predict(model, img, patch_size, stride, device,
+                                      tta=tta)
+    H, W = img.shape[:2]
+    accum = None
+    n = 0
+    for s in scales:
+        h, w = int(round(H * s)), int(round(W * s))
+        if h < patch_size or w < patch_size:
+            continue
+        if abs(s - 1.0) < 1e-6:
+            im = img
+        else:
+            im = cv2.resize(img, (w, h),
+                            interpolation=cv2.INTER_AREA if s < 1.0
+                            else cv2.INTER_LINEAR)
+        p = sliding_window_predict(model, im, patch_size, stride, device,
+                                   tta=tta)
+        p = cv2.resize(p.transpose(1, 2, 0), (W, H),
+                       interpolation=cv2.INTER_LINEAR).transpose(2, 0, 1)
+        accum = p if accum is None else accum + p
+        n += 1
+    if accum is None:
+        return sliding_window_predict(model, img, patch_size, stride, device,
+                                      tta=tta)
+    return accum / n
+
+
 def dice_iou_aupr(pred, gt, prob=None):
     """pred, gt: [H,W] bool. prob: [H,W] float para AUPR."""
     inter = (pred & gt).sum()
@@ -90,7 +121,7 @@ def dice_iou_aupr(pred, gt, prob=None):
 
 
 def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False,
-                  thresholds=None):
+                  thresholds=None, scales=None):
     """Evalua sliding-window sobre datasets dados. Devuelve dict de promedios."""
     results = {n: {'dice': [], 'iou': [], 'aupr': []} for n in NAMES[1:]}
     results['mean'] = {'dice': [], 'iou': [], 'aupr': []}
@@ -108,8 +139,8 @@ def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False,
             if img is None:
                 continue
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-            probs = sliding_window_predict(model, img, patch_size, stride, device,
-                                             tta=tta)
+            probs = sliding_window_predict_scales(model, img, patch_size, stride,
+                                                  device, tta=tta, scales=scales)
             pred = probs.argmax(0)  # [H,W] 0..4
             if thresholds is not None:
                 thr = np.array([0.0] + [thresholds[k] for k in NAMES[1:]],
@@ -172,6 +203,8 @@ def main():
                     help='test-time augmentation (flips H/V/HV promediados)')
     ap.add_argument('--thresholds', default=None,
                     help='JSON con thresholds por clase (tune_seg_thresholds.py)')
+    ap.add_argument('--tta-scales', default=None,
+                    help='escalas separadas por coma, ej. 0.75,1.0,1.25')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
 
@@ -183,6 +216,7 @@ def main():
         encoder=cfg['model']['encoder'],
         n_classes=cfg['model'].get('n_classes', 5),
         fpn_channels=cfg['model'].get('fpn_channels', 128),
+        decoder=cfg['model'].get('decoder', 'fpn'),
     ).to(device)
     model.load_state_dict(ckpt['model'])
     model.eval()
@@ -195,6 +229,9 @@ def main():
         _csv = os.path.join(ROOT, 'data/splits/seg_fullres_test.csv')
         datasets = sorted(pd.read_csv(_csv)['dataset'].unique().tolist())
     print(f'datasets a evaluar: {datasets}')
+    scales = None
+    if args.tta_scales:
+        scales = [float(x) for x in args.tta_scales.split(',') if x.strip()]
     thresholds = None
     if args.thresholds:
         tp = Path(args.thresholds)
@@ -205,7 +242,8 @@ def main():
 
     results = evaluate_sets(model, datasets, args.split,
                             args.patch_size, args.stride, device,
-                            tta=args.tta, thresholds=thresholds)
+                            tta=args.tta, thresholds=thresholds,
+                            scales=scales)
     summary = summarize(results)
 
     out = args.out or os.path.join(os.path.dirname(args.checkpoint),

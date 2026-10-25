@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .fpn import FPNHead, FeatureHooks
+from .fpn import FPNHead, HRFPNHead, FeatureHooks
 
 
 class DATExtractor(nn.Module):
@@ -82,7 +82,8 @@ class Segmenter(nn.Module):
     """
 
     def __init__(self, encoder: str = 'dat_tiny', n_classes: int = 5,
-                 fpn_channels: int = 128, dat_pretrained: str = None):
+                 fpn_channels: int = 128, dat_pretrained: str = None,
+                 decoder: str = 'fpn'):
         super().__init__()
         if encoder == 'dat_tiny':
             self.encoder = DATExtractor(pretrained_path=dat_pretrained)
@@ -90,8 +91,9 @@ class Segmenter(nn.Module):
             self.encoder = EffNetExtractor(model_name=encoder, pretrained=True)
         else:
             raise ValueError(f'encoder desconocido: {encoder}')
-        self.fpn = FPNHead(in_channels=self.encoder.out_channels,
-                           fpn_channels=fpn_channels, n_classes=n_classes)
+        head_cls = HRFPNHead if decoder == 'hrfpn' else FPNHead
+        self.fpn = head_cls(in_channels=self.encoder.out_channels,
+                            fpn_channels=fpn_channels, n_classes=n_classes)
         self.encoder_name = encoder
 
     def forward(self, x):

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from eval_segmenter import sliding_window_predict  # noqa: E402
+from eval_segmenter import sliding_window_predict_scales  # noqa: E402
 from src.models.segmenter import Segmenter  # noqa: E402
 
 NAMES = ['MA', 'HE', 'EX', 'SE']
@@ -35,6 +35,7 @@ def main():
     ap.add_argument('--patch-size', type=int, default=256)
     ap.add_argument('--stride', type=int, default=128)
     ap.add_argument('--tta', action='store_true')
+    ap.add_argument('--tta-scales', default=None)
     ap.add_argument('--thresholds', default='0.05:0.96:0.05')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
@@ -48,6 +49,7 @@ def main():
         encoder=cfg['model']['encoder'],
         n_classes=cfg['model'].get('n_classes', 5),
         fpn_channels=cfg['model'].get('fpn_channels', 128),
+        decoder=cfg['model'].get('decoder', 'fpn'),
     ).to(device)
     model.load_state_dict(ckpt['model'])
     model.eval()
@@ -71,8 +73,12 @@ def main():
         if img is None:
             continue
         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        probs = sliding_window_predict(model, img, args.patch_size, args.stride,
-                                       device, tta=args.tta)
+        scales = None
+        if args.tta_scales:
+            scales = [float(x) for x in args.tta_scales.split(',') if x.strip()]
+        probs = sliding_window_predict_scales(model, img, args.patch_size,
+                                              args.stride, device,
+                                              tta=args.tta, scales=scales)
         gt = np.load(mask_path).astype(bool)  # (4,H,W)
         H, W = probs.shape[1], probs.shape[2]
         if gt.shape[1:] != (H, W):
@@ -115,6 +121,7 @@ def main():
         'patch_size': args.patch_size,
         'stride': args.stride,
         'tta': args.tta,
+        'tta_scales': args.tta_scales,
         'thresholds': best,
         'curves': curves,
     }, indent=2))

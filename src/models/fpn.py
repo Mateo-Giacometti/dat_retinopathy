@@ -72,3 +72,39 @@ class FeatureHooks:
     def remove(self):
         for h in self.handles:
             h.remove()
+
+class HRFPNHead(FPNHead):
+    """FPN con rama de alta resolución (stride 4) y fusión residual.
+
+    Mantiene el FPN estándar y agrega dos convoluciones 3x3 sobre f1 antes de
+    la cabeza. Objetivo: preservar detalle fino para MA sin cambiar el encoder.
+    """
+
+    def __init__(self, in_channels=(96, 192, 384, 768), fpn_channels: int = 128,
+                 n_classes: int = 5):
+        super().__init__(in_channels=in_channels, fpn_channels=fpn_channels,
+                         n_classes=n_classes)
+        self.hr = nn.Sequential(
+            nn.Conv2d(in_channels[0], fpn_channels, 3, 1, 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(fpn_channels, fpn_channels, 3, 1, 1),
+            nn.ReLU(inplace=True),
+        )
+
+    def forward(self, feats):
+        lat = [l(f) for l, f in zip(self.laterals, feats)]
+        top = [lat[-1]]
+        for i in range(len(lat) - 2, -1, -1):
+            up = F.interpolate(top[-1], size=lat[i].shape[-2:],
+                               mode='bilinear', align_corners=False)
+            top.append(lat[i] + up)
+        top = [s(t) for s, t in zip(self.smooth, top[::-1])]
+        out = top[0]
+        for t in top[1:]:
+            out = out + F.interpolate(t, size=out.shape[-2:],
+                                      mode='bilinear', align_corners=False)
+        out = out + self.hr(feats[0])
+        H, W = feats[0].shape[-2] * 4, feats[0].shape[-1] * 4
+        out = F.interpolate(out, size=(H, W), mode='bilinear',
+                            align_corners=False)
+        return self.head(out)

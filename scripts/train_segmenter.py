@@ -208,7 +208,19 @@ def main():
         n_classes=cfg['model'].get('n_classes', 5),
         fpn_channels=cfg['model'].get('fpn_channels', 128),
         dat_pretrained=cfg['model'].get('dat_pretrained'),
+        decoder=cfg['model'].get('decoder', 'fpn'),
     ).to(device)
+    init_from = cfg['model'].get('init_from')
+    if init_from:
+        ip = os.path.join(ROOT, init_from)
+        if os.path.exists(ip):
+            ck = torch.load(ip, map_location='cpu', weights_only=False)
+            sd = ck.get('model', ck)
+            missing, unexpected = model.load_state_dict(sd, strict=False)
+            print(f'init_from {init_from}: {len(missing)} missing, '
+                  f'{len(unexpected)} unexpected')
+        else:
+            print(f'ADVERTENCIA: init_from no existe: {ip}')
     n_params = sum(p.numel() for p in model.parameters()) / 1e6
     print(f'modelo: {cfg["model"]["encoder"]} ({n_params:.1f}M params)')
 
