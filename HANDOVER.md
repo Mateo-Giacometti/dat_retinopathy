@@ -1,6 +1,6 @@
 # Handover — Estado del proyecto para próxima sesión
 
-> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD al iniciar X0-bis**: `14052ba` (labels IDRiD corregidos)
+> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD al cierre X0-bis**: `5c83ad2` (40 commits, 37 ahead de `origin/main`)
 > **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo**: build
 > **Nota**: este archivo reemplaza el handover del 2025-09-05 (desactualizado). El detalle experimental completo está en `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md` y `docs/ABLACION_DATOS.md`.
 
@@ -76,7 +76,7 @@
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
 6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
-**Cerrado en esta sesión**: X0 (evaluación multi-métrica de Deform-CAM) y X1 (v2 A/B/C, gate negativo). `density_cam` se mantiene como método final; ver `docs/XAI_EVALUACION.md`.
+**Cerrado en esta sesión**: X0 (evaluación multi-métrica), X0-bis (validez/subconjuntos/oracle) y X1 (v2 A/B/C, gate negativo). `density_cam` se mantiene como método final; ver `docs/XAI_EVALUACION.md`.
 
 ## 6. Comandos de verificación rápida
 
@@ -110,7 +110,7 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 
 ## 7. Estado de git
 
-`main` limpio al iniciar X0-bis (HEAD `14052ba`). Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
+`main` limpio al cierre X0-bis (HEAD `5c83ad2`, 40 commits, 37 ahead de `origin/main`). Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
 
 ## 8. Notas para el tutor
 
