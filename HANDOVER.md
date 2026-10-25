@@ -16,10 +16,12 @@
 | Validez XAI | — | IDRiD accuracy **0.284** / QWK **−0.045** (domain shift); DDR 0.623 / 0.475; caveat central en `docs/XAI_EVALUACION.md` | `x0_report.json`, `x0_bis_report.json` |
 | Deform-CAM v2 (X1) | `checkpoints/dat_tiny_512/xai_v2/` | A/B/C **no superan** a `density_cam`: gate 0/4 ambos datasets; se conserva `density_cam` | `x1_report.json`, `x1_gate.json` |
 | X0-bis | `checkpoints/dat_tiny_512/xai_v2/` | DDR primario para fidelidad a la decisión; IDRiD RD≥1 stress test; IDRiD correct (23) exploratorio | `x0_bis_report.json`, `x0_gt_report.json` |
-| Segmentación final | `checkpoints/seg_abl_A2/best.pt` + TTA | mDice test **0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652); externa (A2 sin TTA) 0.5235 | `eval_test_tta.json` |
+| Segmentación baseline honesto | `checkpoints/seg_abl_A2_val/best.pt` + TTA | mDice test **0.4089** (MA 0.281 / HE 0.353 / EX 0.527 / SE 0.476); el 0.4814 previo era test-selected | `eval_test_tta.json` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
 | Joint DAT dual-res (512+256) | `checkpoints/joint_real/best.pt` | QWK 0.8226; Dice full-image 0.05 → **ablación negativa** | `best.pt` (no usar como segmentador) |
+
+**Nota de validez**: el baseline honesto de segmentación es 0.4089 (A2_val, selección con val real); el 0.4814 histórico usó test para early stopping y quedó superseded.
 
 **Mezcla final de segmentación (A2)**: `ddr` 383 + `idrid` 54 + `tjdr_uwf` 246 = **683 train**. Test fijo: `ddr` 225 + `idrid` 27 = **252**. El CSV `seg_fullres_train.csv` tiene 3206 filas de 9 fuentes; las fuentes descartadas por ablación siguen en disco pero **no** entran al train final (el config `segmenter_abl_A2.yaml` filtra `datasets`).
 

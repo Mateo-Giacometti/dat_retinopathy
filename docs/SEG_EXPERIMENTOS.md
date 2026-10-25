@@ -65,7 +65,21 @@ Regla: tuning en val; test una vez con la mejor config.
 | 10 | 0.1305 | 0.3868 |
 
 El checkpoint `seg_abl_A2_val/best.pt` se guarda con el mejor val patch.
-El test se evalúa una sola vez al cerrar E1/E2.
+
+### Resultado test E0-A2-val (TTA flips, una sola vez)
+
+| Lesión | Dice | IoU | AUPR |
+|---|---:|---:|---:|
+| MA | 0.2808 | 0.2223 | 0.1786 |
+| HE | 0.3526 | 0.2513 | 0.3606 |
+| EX | 0.5268 | 0.4146 | 0.5014 |
+| SE | 0.4755 | 0.4538 | 0.1139 |
+| **mean** | **0.4089** | 0.3355 | 0.2886 |
+
+**Hallazgo**: el 0.4814 histórico de A2+TTA era **optimista por selección
+con test**. El baseline honesto con val real es **0.4089**. Los resultados
+previos de segmentación que usaron test para early stopping deben citarse con
+esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 
 ## E2 — HRDecoder / MA two-stage
 
@@ -83,7 +97,7 @@ Gates:
 
 | ID | Fecha | Config/cambio | Val mDice | Test mDice | MA test | Nota |
 |---|---|---|---:|---:|---:|---|
-| E0-A2-val | 2026-10-25 | A2 + val real | **0.3903** (ep.9) | pendiente | pendiente | corrige leakage |
+| E0-A2-val | 2026-10-25 | A2 + val real | **0.3903** (ep.9) | **0.4089** | 0.2808 | corrige leakage; TTA flips |
 | S1.1 | — | TTA flips | — | — | — | — |
 | S1.2 | — | patch/stride | — | — | — | — |
 | S1.3 | — | thresholds | — | — | — | — |

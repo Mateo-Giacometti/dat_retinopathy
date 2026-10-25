@@ -37,6 +37,8 @@ T ajustado en EyePACS val con LBFGS sobre NLL. APTOS mejora marginal (domain shi
 
 ## Segmentación — lesiones (MA, HE, EX, SE)
 
+> **Nota (2026-10-25)**: los runs S3–S18 usaron `seg_fullres_test.csv` como validación para early stopping (leakage). El baseline honesto reentrenado con val real (E0-A2-val) da **mDice test 0.4089**, no 0.4814. Los números históricos quedan como referencia optimista; ver `docs/SEG_EXPERIMENTOS.md`.
+
 | # | Fecha | Método | Datos | Loss | mDice (val) | mDice test | Nota |
 |---|---|---|---|---|---|---|---|
 | S0 | 08-11 | Deform-CAM crudo (sin entrenar) | — | — | — | 0.022 | Baseline |
