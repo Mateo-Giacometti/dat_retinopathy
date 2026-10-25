@@ -1,6 +1,6 @@
 # Handover — Estado del proyecto para próxima sesión
 
-> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD**: `8c2718c` (35 commits, 32 ahead de `origin/main`)
+> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD al cierre de X1**: `afe6826` (36 commits, 33 ahead de `origin/main`)
 > **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo**: build
 > **Nota**: este archivo reemplaza el handover del 2025-09-05 (desactualizado). El detalle experimental completo está en `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md` y `docs/ABLACION_DATOS.md`.
 
@@ -108,7 +108,7 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 
 ## 7. Estado de git
 
-`main` limpio. 35 commits, 32 ahead de `origin/main`. Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
+`main` limpio. Al cierre de X1: 36 commits, 33 ahead de `origin/main`. Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
 
 ## 8. Notas para el tutor
 
