@@ -1,70 +1,114 @@
 # Handover — Estado del proyecto para próxima sesión
 
-> **Fecha**: 2025-09-05 · **Branch**: `main` · **Últimos commits**: `00a3f29`, `8c898c8`, `fb86b05`
-> **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo actual**: build (puede hacer file changes + shell)
+> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD**: `18e3349` (31 commits, 28 ahead de `origin/main`)
+> **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo**: build
+> **Nota**: este archivo reemplaza el handover del 2025-09-05 (desactualizado). El detalle experimental completo está en `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md` y `docs/ABLACION_DATOS.md`.
 
 ## 1. Qué está hecho y dónde están los números
 
-| Componente | Checkpoint | Métrica clave | Ubicación |
+| Componente | Artefacto | Métrica clave | Ubicación |
 |---|---|---|---|
-| Clasificador puro | `checkpoints/dat_tiny_512/best.pt` (ep.16, QWK 0.8241) | QWK 0.824 / AUC 0.914 (val), 0.884 APTOS, 0.824 Messidor | `metrics.json` |
-| Clasificador calibrado | `.../best_calibrated.pt` (T=0.599) | ECE 0.16→0.03 (val), 0.138→0.032 (Messidor) | `calibration_*.json` |
-| Multi-tarea (pseudo) | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817, Dice 0.13 | `metrics.json` |
-| Patch EffNet (mejor seg) | `checkpoints/seg_efficientnet_patch/best.pt` | mDice 0.43 (MA 0.25, HE 0.38, EX 0.50, SE 0.59) | `eval_test.json` |
-| Patch DAT | `checkpoints/seg_dat_patch/best.pt` | mDice 0.35 | `eval_test.json` |
-| Joint real (512+256) | `checkpoints/joint_real/best.pt` (QWK 0.8226, Dice parche 0.94 inflado) | Dice full-image 0.05 → no sirve | `best.pt` (no evaluar como segmentador) |
+| Clasificación DAT-Tiny @512 | `checkpoints/dat_tiny_512/best.pt` (ep.16) | QWK **0.8241**, AUC macro 0.914, AUC ref 0.950 (EyePACS val); QWK 0.884 APTOS, 0.824 Messidor-2 | `metrics.json` |
+| Calibración final (Dirichlet) | `checkpoints/dat_tiny_512/best_calibrated_dirichlet.pt` | QWK 0.815 / **0.900** / 0.827; ECE **0.020 / 0.044 / 0.040**; Brier 0.218/0.356/0.321 (val/APTOS/Messidor) | `docs/CALIBRACION.md`, `checkpoints/calibration/` |
+| Referral clínico | Bayes k=10 (P(ref)>0.091) + entropía top-15% | sens ref **0.904 / 0.999 / 0.985**; QWK con cobertura 85%: 0.833/0.930/0.874 | `referral_report.json` |
+| Rigor estadístico | bootstrap por paciente (2000 réplicas) | QWK IC95% 0.815 [0.787,0.841] / 0.900 [0.891,0.908] / 0.827 [0.803,0.848]; ΔAUC<10pp PASS 4/4 | `checkpoints/calibration/bootstrap_report.json` |
+| Deform-CAM | `checkpoints/dat_tiny_512/xai/` | `density_cam` Pointing **0.432** (0.491 en RD≥1), Energy 0.174; IG 0.741/0.137; Grad-CAM++ 0.198/0.075 | `xai_report.json` |
+| Segmentación final | `checkpoints/seg_abl_A2/best.pt` + TTA | mDice test **0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652); externa (A2 sin TTA) 0.5235 | `eval_test_tta.json` |
+| Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
+| Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
+| Joint DAT dual-res (512+256) | `checkpoints/joint_real/best.pt` | QWK 0.8226; Dice full-image 0.05 → **ablación negativa** | `best.pt` (no usar como segmentador) |
 
-**Deform-CAM**: `src/xai/deform_cam.py` (density, density_cam) + `src/xai/gradcam.py` (Grad-CAM++, IG). Validado en IDRiD 81: `xai_report.json` (density_cam 0.432/0.174).
+**Mezcla final de segmentación (A2)**: `ddr` 383 + `idrid` 54 + `tjdr_uwf` 246 = **683 train**. Test fijo: `ddr` 225 + `idrid` 27 = **252**. El CSV `seg_fullres_train.csv` tiene 3206 filas de 9 fuentes; las fuentes descartadas por ablación siguen en disco pero **no** entran al train final (el config `segmenter_abl_A2.yaml` filtra `datasets`).
 
 ## 2. Archivos clave y su rol
 
-- **Modelo**: `src/models/{model,multitask,segmenter,fpn}.py` + `vendor/dat/` (v1, commit 797f187, window 8 para 512)
-- **Datos**: `data/processed/{eyepacs,aptos,messidor}_512/` (512²), `seg_fullres/{ddr,idrid}/{train,test}` (full-res, .npy 4ch), `seg_fullres_train.csv` (437), `idrid_seg.csv` (81)
-- **Scripts**: `train.py` (cls/multitask), `train_segmenter.py` (parches), `train_joint.py` (dual-res, con fix `rpe_table` interpolation), `eval_segmenter.py` (sliding-window), `eval_xai.py`, `calibrate.py`, `prepare_seg_data.py` (full-res con `TYPE_DIRS` separados para DDR/IDRiD)
-- **Configs**: `segmenter_{dat,efficientnet}.yaml` (FocalDice 0.6/0.4), `dat_tiny_*.yaml`, `joint_real.yaml`
-- **Docs**: `docs/FUNDAMENTOS_TEORICOS.md` (269 líneas), `docs/PLAN_JOINT_DAT.md`, `docs/REGISTRO_EXPERIMENTOS.md` (115 líneas, tablas completas), `REPORTE_TRABAJO.md` (301 líneas, gitignored), `PLAN_SEGMENTACION.md` (gitignored)
-- **Entrega tutor**: `entrega_tutor/{clasificacion,explicabilidad,segmentacion}/` (12 MB, gitignored)
+- **Modelo**: `src/models/{model,multitask,segmenter,fpn,losses}.py` + `vendor/dat/` (v1, commit 797f187; window 8 para 512, 12 para 384; `rpe_table` con interpolación bicúbica para dual-res).
+- **Datos**: `data/processed/{eyepacs,aptos,messidor}_512/` (512²); `data/processed/seg_fullres/<fuente>/{train,test}/{images,masks}` con `.npy` `(4,H,W)` uint8 en orden **[MA,HE,EX,SE]**; `data/splits/seg_fullres_{train,test}.csv`; `data/logits/*.npz` (gitignored).
+- **Entrenamiento/eval**: `train.py` (clasificación/multitarea), `scripts/train_segmenter.py` (parches, pares desde CSV + filtro `data.datasets`), `scripts/eval_segmenter.py` (`--tta`, `--datasets`), `scripts/train_joint.py` (dual-res), `scripts/eval_xai.py`, `scripts/evaluate.py`.
+- **Calibración/referral**: `scripts/dump_logits.py` → `eval_posteriors.py` → `save_calibrated.py`; `referral_analysis.py`, `domain_recalibration.py`, `bootstrap_ci.py`.
+- **Preparación de datos**: `scripts/prepare_{seg_data,idrid,ddr,eophtha,maples,diaretdb1,tjdr,retles}.py`, `qc_overlays.py`.
+- **Ablaciones**: `configs/segmenter_abl_{A1..A8,O1..O3,O5}.yaml`, `scripts/run_ablation.sh`, `run_ablation_resume.sh`, `run_opt.sh`.
+- **Configs**: `dat_tiny_512.yaml` (clasificador final), `segmenter_abl_A2.yaml` (segmentador final), `segmenter_dat.yaml`, `joint_real.yaml`, `hpo_best_full.yaml`.
+- **Docs**: `docs/REGISTRO_EXPERIMENTOS.md` (140 líneas, todas las tablas), `docs/CALIBRACION.md` (202), `docs/ABLACION_DATOS.md` (86), `docs/FUNDAMENTOS_TEORICOS.md` (269), `docs/PLAN_JOINT_DAT.md` (61). `REPORTE_TRABAJO.md` y `PLAN_SEGMENTACION.md` están gitignored.
+- **Entrega tutor**: `entrega_tutor/{clasificacion,explicabilidad,segmentacion}/` (12 MB, gitignored).
 
-## 3. Bugs ya cazados (no repetir)
+## 3. Decisiones y hallazgos (para no repetir)
 
-1. Window divisibilidad: 512→8, 384→12, 256→8
-2. Leakage por paciente: StratifiedGroupKFold
-3. Messidor `.JPG` vs `.jpg` + google-brain labels
-4. Optimizer match `classifier` vs `cls_head`/`fpn`
-5. Captum `internal_batch_size=1`
-6. bf16 + backbone descongelado → loss 1200
-7. IDRiD `1. Microaneurysms` / `EX`/`SE` sufijos
-8. Albumentations mask → Tensor
-9. DDR label `{name}.tif` vs IDRiD `{name}_MA.tif`
-10. Joint rpe_table dual-res → interpolación bicúbica
+1. **Clasificación**: HPO-Clas (15 trials, 14 h) no superó el baseline; `alpha=inv_freq` siempre empeora y `head_lr_mult=20` domina. `dat_tiny_512.yaml` queda como final.
+2. **Calibración**: Dirichlet es el calibrador final (transfiere mejor que temperature bajo shift). Temperature ajustada en EyePACS **daña APTOS** en NLL (−23.7%); isotónica colapsa off-domain. El ECE solo no decide: en Messidor temperature gana ECE pero pierde NLL/Brier/sa-RPS.
+3. **Segmentación**: el salto fue resolución (parches 256²), no HPO. Más datos ≠ mejor: A2 (683 coherentes) = **0.4734**; A6 (1613, todo mezclado) = 0.406; A8 (+retles) = 0.3919. `tjdr_uwf` suma +0.055 (SE 0.52→0.63); TJDR Topcon, eophtha, maples, diaretdb1, ddr_valid y retles restan o no aportan. TTA de flips (+0.008) es la única optimización que suma.
+4. **Cuello de botella**: MA (microaneurisma de 3–8 px) es el límite real. O1 (sampling por clase), O2 (loss ponderada), O3 (B4) y O5 (copy-paste) fallaron; no es exposición, loss ni capacidad.
+5. **Joint DAT**: backbone compartido 512+256 conserva QWK (0.8226) pero el FPN full-image da Dice 0.05. El sistema final son **dos modelos especializados**: DAT para clasificación + Deform-CAM, EfficientNet-B2 por parches para segmentación.
+6. **Datos**: `Retinal-Lesions` se recibió por error creyendo que era FGADR; se integró como `retles` y se descartó por ablación. **FGADR real (1842) sigue pendiente de respuesta**. `Refined IDRiD` se descartó (train sin máscaras de lesión + crop incompatible).
 
-## 4. Qué falta (orden sugerido)
+## 4. Bugs ya cazados (no repetir)
 
-1. **Fase 4 — ONNX + eficiencia**: exportar `dat_tiny_512` y `seg_efficientnet_patch` a ONNX, medir latencia CPU/GPU, FLOPs, escribir `docs/EFICIENCIA.md`. Estimación: 1 día.
-2. **Fase 5 — Streamlit**: `app.py` con 3 paneles (grado + Deform-CAM + máscara). Estimación: 1-2 días.
-3. **Opcional**: threshold tuning ordinal para QWK (gratis), o FGADR (1842 imgs) si se quiere más datos.
+1. Window divisibilidad: 512→8, 384→12, 256→8.
+2. Leakage por paciente: `StratifiedGroupKFold`.
+3. Messidor `.JPG` vs `.jpg` + labels google-brain.
+4. Optimizer match `classifier` vs `cls_head`/`fpn`.
+5. Captum `internal_batch_size=1`.
+6. bf16 + backbone descongelado → loss 1200.
+7. IDRiD `1. Microaneurysms` / `EX`/`SE` sufijos.
+8. Albumentations mask → Tensor.
+9. DDR `{name}.tif` vs IDRiD `{name}_MA.tif`.
+10. Joint `rpe_table` dual-res → interpolación bicúbica.
+11. `PatchDataset._len` borrado por un edit → smoke test no lo detectó; verificar `getitem` + DataLoader real.
+12. `eval_segmenter.py` evaluaba el `test/` de cualquier dataset presente (mezclaba 479 imgs) → default = test fijo del CSV; `--datasets` para externa.
+13. `train_segmenter.py` armaba pares recorriendo directorios → ahora el CSV es la fuente de verdad + filtro `data.datasets`.
+14. `ddr_valid` con 0 lesiones: el split usa `segmentation label`, no `label`.
+15. e-ophtha: 21 imágenes están en MA y EX a la vez → fusionar canales, no sobrescribir.
+16. TJDR: colores de máscara sin mapa; resuelto con colormap de Labelme + código tercero + auditoría empírica (rojo→EX, verde→HE, amarillo→MA, azul→SE).
+17. Confusión `retles` vs `fgadr`: carpeta y script renombrados; cada dataset vive en `data/<nombre-real>/`.
+18. Reboots nocturnos mataron runners monolíticos → usar runs individuales reanudables.
 
-## 5. Comandos de verificación rápida (para la próxima sesión)
+## 5. Qué falta (orden sugerido)
+
+1. **Fase 4 — ONNX + eficiencia**: exportar `dat_tiny_512` y `seg_abl_A2` a ONNX, medir latencia CPU/GPU, FLOPs y escribir `docs/EFICIENCIA.md`.
+2. **Fase 5 — Streamlit**: `app.py` con grado + Deform-CAM + máscara; mostrar juntas la regla Bayes k=10 y la derivación por entropía top-15%.
+3. **Fase F — escritura**: sección de calibración/referral + figuras finales (reliability, risk-coverage, ablación).
+4. **Opcional**: threshold tuning ordinal para QWK (no implementado; CPU, barato).
+5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
+6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
+
+## 6. Comandos de verificación rápida
 
 ```bash
 mamba activate dat-ret
-# Clasificación externa
-python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best.pt --csv data/aptos/train.csv --img-dir data/processed/aptos_512 --image-col id_code --label-col diagnosis
-# Calibración
-python scripts/calibrate.py --checkpoint checkpoints/dat_tiny_512/best.pt --csv data/splits/eyepacs_val.csv --img-dir data/processed/eyepacs_512 --method temp
-# Segmentación por parches
-python scripts/train_segmenter.py --config configs/segmenter_efficientnet.yaml  # 40 épocas, ~2.5h
-python scripts/eval_segmenter.py --checkpoint checkpoints/seg_efficientnet_patch/best.pt --split test  # ~10 min
+
+# Clasificación externa (aplica Dirichlet si el checkpoint lo trae)
+python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best_calibrated_dirichlet.pt \
+  --csv data/messidor/labels.csv --img-dir data/processed/messidor_512
+
+# Calibración / referral (reproducible desde logits)
+python scripts/dump_logits.py --checkpoint checkpoints/dat_tiny_512/best.pt
+python scripts/eval_posteriors.py --out checkpoints/calibration
+python scripts/referral_analysis.py --out checkpoints/calibration
+python scripts/bootstrap_ci.py --out checkpoints/calibration
+
+# Segmentación final (test fijo DDR 225 + IDRiD 27, con TTA)
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2/best.pt --split test --tta
+
+# Validación externa de segmentación (maples/diaretdb1/tjdr/tjdr_uwf)
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2/best.pt --split test \
+  --datasets maples,diaretdb1,tjdr,tjdr_uwf --tta --out checkpoints/seg_abl_A2/eval_external_tta.json
+
+# Reentrenar el segmentador final (~3-4 h)
+python scripts/train_segmenter.py --config configs/segmenter_abl_A2.yaml
+
 # Deform-CAM
-python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt --out checkpoints/dat_tiny_512/xai
+python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
+  --out checkpoints/dat_tiny_512/xai
 ```
 
-## 6. Estado de git
+## 7. Estado de git
 
-`main` está 7 commits ahead de `origin/main`. Sin cambios sin commitear salvo `docs/REGISTRO_EXPERIMENTOS.md` (M) y `.gitignore` (M) — commitear al inicio de la próxima sesión. `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `entrega_tutor/`, `hpo_*.db`, `ppf/` están gitignored a propósito.
+`main` limpio. 31 commits, 28 ahead de `origin/main`. Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
 
-## 7. Notas para el tutor
+## 8. Notas para el tutor
 
-La segmentación patch-based ya supera el baseline 0.13→0.43 (3.3×). El objetivo 0.65 de la propuesta era el techo SOTA incluso con supervisión total (DDFU-Net DDR 0.52). Con 437 imágenes, 0.43 es defendible y está documentado con ablación DAT vs EfficientNet.
+- Clasificación y explicabilidad cumplen los objetivos (QWK 0.82–0.90, AUC ref 0.95–0.98, Deform-CAM 2.2× Grad-CAM++). La calibración agrega el marco clínico: Dirichlet + umbral de Bayes k=10 + derivación por incertidumbre, con IC bootstrap y test ΔAUC.
+- Segmentación: **0.48 mDice test** con 683 imágenes coherentes; el SOTA publicado en DDR ronda 0.52 y el objetivo original 0.65 excede lo publicado incluso con supervisión total. El cuello es MA; la ablación demuestra que el volumen sin coherencia de anotación degrada (A6/A8).
+- El sistema final es de **dos modelos especializados**, no un único forward: DAT @512 para grado + Deform-CAM, EfficientNet-B2 @256 por parches + TTA para máscara. El joint dual-res queda como ablación negativa documentada.
 
-> **Siguiente sesión**: arrancar leyendo `docs/REGISTRO_EXPERIMENTOS.md` (estado completo de los 15+ experimentos) y `REPORTE_TRABAJO.md` (resumen ejecutivo de 1 página para el tutor).
+> **Próxima sesión**: leer este archivo → `docs/REGISTRO_EXPERIMENTOS.md` → `docs/CALIBRACION.md` → `docs/ABLACION_DATOS.md`. Después elegir Fase 4, Fase 5 o la investigación pendiente.

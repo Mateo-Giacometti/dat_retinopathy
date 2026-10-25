@@ -1,6 +1,6 @@
 # Registro de experimentos — DAT Retinopathy
 
-> **Última actualización**: 2025-09-05 — HPO-Seg ambos encoders finalizados; último ajuste EfficientNet (patches 20, 60 épocas) en curso
+> **Última actualización**: 2026-10-22 — línea de segmentación cerrada (ablación A1-A8 + optimizaciones O1-O5; final A2+TTA 0.4814) y línea de calibración cerrada (Dirichlet; ver `docs/CALIBRACION.md`)
 
 ---
 
@@ -30,6 +30,8 @@
 | Messidor-2 | 0.138 | **0.032** | 0.358→0.328 | 0.824 |
 
 T ajustado en EyePACS val con LBFGS sobre NLL. APTOS mejora marginal (domain shift), Messidor mejora fuerte.
+
+**Actualización (2026-09)**: la línea de calibración se rehízo con el marco Ferrer & Ramos (PSRs, no solo ECE). El calibrador final es **Dirichlet** (`best_calibrated_dirichlet.pt`): QWK 0.815/0.900/0.827 y ECE 0.020/0.044/0.040 (val/APTOS/Messidor). Temperature daña APTOS en NLL; isotónica colapsa off-domain. Resultados completos (A/B/C/D/E + referral + bootstrap) en `docs/CALIBRACION.md`.
 
 ---
 
@@ -131,10 +133,12 @@ python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best_calibrated
 python scripts/train_segmenter.py --config configs/segmenter_efficientnet.yaml  # o segmenter_dat.yaml
 ```
 
-## Estado actual (2025-09-05)
+## Estado actual (2026-10-22)
 
-- **Clasificación**: `dat_tiny_512` (QWK 0.824) se mantiene como final. HPO-Clas no superó el baseline.
-- **Segmentación**: EfficientNet-B2 (0.43 test) > DAT-Tiny (0.35 test) y que HPO-Seg DAT (0.379 val). **Último ajuste en curso**: EfficientNet con `patches_per_image=20` y `epochs=60` sobre el mejor HPO (`lr=1.01e-4, dice=0.649, lesion_prob=0.735`), para explotar `lesion_prob` alto y más datos por imagen. Si no supera 0.43, se cierra con el 0.43 actual.
-- **Joint DAT** (EyePACS 512 + parches 256, backbone compartido) detenido en época 13/20 (QWK 0.8226) — Dice full-image 0.05 confirma que el backbone compartido a dos resoluciones no funciona. Queda como ablación negativa documentada.
+- **Clasificación**: `dat_tiny_512` (QWK 0.824) se mantiene como final. HPO-Clas no superó el baseline. La calibración final es Dirichlet (`best_calibrated_dirichlet.pt`): QWK 0.815/0.900/0.827, ECE 0.020/0.044/0.040; ΔAUC<10pp PASS con IC bootstrap. Detalle en `docs/CALIBRACION.md`.
+- **Segmentación**: final **A2 (`ddr`+`idrid`+`tjdr_uwf`, 683 train) + TTA**, mDice test **0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652). EfficientNet-B2 sigue siendo superior a DAT-Tiny (0.348 test) para detalle fino. La ablación A1-A8 y las optimizaciones O1-O5 están en `docs/ABLACION_DATOS.md`; solo TTA sumó (+0.008).
+- **Joint DAT** (EyePACS 512 + parches 256, backbone compartido) terminó con QWK 0.8226 y Dice full-image 0.05. Ablación negativa documentada: el sistema final usa dos modelos especializados.
+- **Datos**: `retles` (Retinal-Lesions) descartado por ablación (A8 0.3919); `Refined IDRiD` descartado; FGADR real sigue pendiente de respuesta. Regla de corte para nuevas fuentes: mDice test ≥ 0.4734. Detalle en `docs/ABLACION_DATOS.md`.
+- **Pendiente**: Fase 4 (ONNX/eficiencia), Fase 5 (Streamlit), Fase F (escritura/figuras) y, opcional, threshold tuning ordinal para QWK. La investigación de mejoras propuesta al final de la sesión 2026-10-19 quedó sin responder por un error de API.
 
-**Preferencia del usuario (2025-09-04)**: priorizar todo lo que use DAT como clasificador y segmentador. Cumplido: DAT es clasificador (0.824) y segmentador DAT (0.35) evaluado; EfficientNet es el comparador SOTA.
+**Preferencia del usuario (2025-09-04)**: priorizar todo lo que use DAT como clasificador y segmentador. Cumplido: DAT es clasificador (0.824) y segmentador DAT (0.35) evaluado; EfficientNet es el comparador SOTA. El joint dual-res se probó y quedó como ablación negativa.

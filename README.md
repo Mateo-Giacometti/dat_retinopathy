@@ -6,18 +6,24 @@ Tesis de grado — Mateo Giacometti, Ingeniería en IA, Universidad de San Andr�
 
 ## Objetivo
 
-Un modelo DAT (Deformable Attention Transformer, Xia et al. CVPR 2022) que en una sola pasada:
-1. Clasifica severidad de RD en 5 grados (0-4).
-2. Segmenta lesiones (microaneurismas, hemorragias, exudados) con pseudo-máscaras débilmente supervisadas.
-3. Genera mapas de calor Deform-CAM desde los offsets deformables del propio modelo (explicabilidad nativa).
+Un sistema de análisis de fondo de ojo para screening de RD que combina:
 
-## Estado actual (2025-09-05)
+1. **Clasificación** de severidad en 5 grados (0-4) con un DAT-Tiny @512.
+2. **Segmentación** de lesiones (MA, HE, EX, SE) por parches 256² + FPN.
+3. **Explicabilidad nativa** Deform-CAM a partir de los offsets/atención del DAT.
 
-- [x] **Fase 1 — Clasificación**: DAT-Tiny @512, QWK **0.824** (EyePACS val), 0.884 (APTOS), 0.824 (Messidor-2) — objetivo 0.82 superado.
-- [x] **Fase 2 — Explicabilidad**: Deform-CAM `density_cam` (Pointing Game 0.49 vs Grad-CAM++ 0.19 en IDRiD).
-- [x] **Fase 3 — Segmentación**: Multi-tarea (Dice 0.13) → **parches 256²** EfficientNet-B2 **mDice 0.43** (vs DAT 0.35, baseline 0.022). HPO no mejoró el baseline (15 trials, +0.005).
+El sistema final usa dos modelos especializados (DAT para grado + Deform-CAM, EfficientNet-B2 para máscara), más un calibrador Dirichlet para las probabilidades clínicas.
+
+## Estado actual (2026-10-22)
+
+- [x] **Fase 1 — Clasificación**: DAT-Tiny @512, QWK **0.824** (EyePACS val), 0.884 (APTOS), 0.824 (Messidor-2).
+- [x] **Fase 2 — Explicabilidad**: Deform-CAM `density_cam`, Pointing Game **0.432** (0.491 en RD≥1) vs Grad-CAM++ 0.198; IG 0.741.
+- [x] **Fase 3 — Segmentación**: parches 256²; final **A2 (ddr + idrid + tjdr_uwf, 683 train) + TTA = mDice test 0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652). Ablación completa A1-A8 y optimizaciones O1-O5 documentadas.
+- [x] **Calibración clínica**: Dirichlet final, ECE 0.020/0.044/0.040, QWK 0.815/0.900/0.827; umbral Bayes k=10, derivación por entropía y recalibración few-shot por centro.
 - [ ] **Fase 4** — ONNX + eficiencia (pendiente).
 - [ ] **Fase 5** — Streamlit demo (pendiente).
+
+Detalle: `HANDOVER.md`, `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md`, `docs/ABLACION_DATOS.md`.
 
 ## Setup
 
@@ -31,18 +37,28 @@ pip install -r requirements.txt
 
 ```
 data/
-├── eyepacs/            # 35.126 imágenes originales + trainLabels.csv
-├── aptos/              # 3.662 train + 1.928 test
-├── messidor/           # 1.748 imágenes + labels.csv (google-brain/messidor2-dr-grades)
-├── ddr/                # 12.524 imágenes grading (máscaras: fase 3)
-├── idrid/              # 3 zips extraídos (A: segmentación, B: grading, C: localización)
-└── processed/
-    ├── eyepacs_512/    # cache preprocesado (crop + CLAHE + 512px)
-    ├── aptos_512/
-    └── messidor_512/
+├── eyepacs/                 # 35.126 train + label 5 grados (Kaggle)
+├── aptos/                   # 3.662 train (val externa)
+├── messidor/                # 1.744 + labels google-brain/messidor2-dr-grades
+├── ddr/                     # grading 13k; máscaras: 383 train / 225 test
+├── idrid/                   # 81 con máscaras (54 train / 27 test) + grading
+├── eophtha/                 # 442 (MA/EX) — descartado del train final
+├── maples/                  # 109 train / 53 externa — descartado del final
+├── diaretdb1/               # 28 train / 61 externa — descartado del final
+├── tjdr/                    # 202 Topcon + 246 UWF; solo UWF en el final
+├── retles/                  # 1593 Retinal-Lesions — descartado por ablación
+├── processed/
+│   ├── eyepacs_512/         # cache crop + CLAHE verde + 512 px
+│   ├── aptos_512/
+│   ├── messidor_512/
+│   └── seg_fullres/<fuente>/{train,test}/{images,masks}   # máscaras .npy (4,H,W) [MA,HE,EX,SE]
+├── splits/
+│   ├── eyepacs_{train,val}.csv          # split por paciente, sin leakage
+│   └── seg_fullres_{train,test}.csv     # test fijo DDR 225 + IDRiD 27
+└── logits/                  # posteriors para calibración (gitignored, regenerable)
 ```
 
-Splits por paciente (sin leakage izq/der): `data/splits/eyepacs_{train,val}.csv` (90/10 estratificado).
+**Mezcla final de segmentación**: `ddr` 383 + `idrid` 54 + `tjdr_uwf` 246 = **683 train**. Test fijo: **252** (DDR 225 + IDRiD 27). El CSV de train tiene 3206 filas de 9 fuentes; el config final filtra las fuentes que la ablación descartó.
 
 ## Uso
 
@@ -51,29 +67,49 @@ Splits por paciente (sin leakage izq/der): `data/splits/eyepacs_{train,val}.csv`
 python scripts/preprocess.py --csv <labels.csv> --img-dir <imgs> --in-ext .jpeg \
     --out-dir data/processed/<nombre>_512 --size 512 --workers 12
 
-# Generar splits por paciente
+# Splits por paciente
 python scripts/make_splits.py
 
-# Entrenar (smoke test o run serio)
+# Clasificación (smoke test o run serio)
 python train.py --config configs/dat_tiny_smoke.yaml
 python train.py --config configs/dat_tiny_512.yaml
 
-# Monitorear
-tensorboard --logdir runs/
+# Evaluar clasificación (aplica Dirichlet si el checkpoint lo trae)
+python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best_calibrated_dirichlet.pt \
+    --csv data/messidor/labels.csv --img-dir data/processed/messidor_512
 
-# Evaluar en validación externa (p.ej. APTOS o Messidor)
-python scripts/evaluate.py --checkpoint checkpoints/dat_tiny_512/best.pt \
-    --csv data/aptos/train.csv --img-dir data/processed/aptos_512 \
-    --image-col id_code --label-col diagnosis
+# Pipeline de calibración/referral
+python scripts/dump_logits.py --checkpoint checkpoints/dat_tiny_512/best.pt
+python scripts/eval_posteriors.py --out checkpoints/calibration
+python scripts/referral_analysis.py --out checkpoints/calibration
+python scripts/bootstrap_ci.py --out checkpoints/calibration
+
+# Segmentación: reentrenar el final (~3-4 h) y evaluar con TTA
+python scripts/train_segmenter.py --config configs/segmenter_abl_A2.yaml
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2/best.pt --split test --tta
+
+# Validación externa de segmentación
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2/best.pt --split test \
+    --datasets maples,diaretdb1,tjdr,tjdr_uwf --tta --out checkpoints/seg_abl_A2/eval_external_tta.json
+
+# Explicabilidad (Deform-CAM vs Grad-CAM++ vs IG)
+python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
+    --out checkpoints/dat_tiny_512/xai
 ```
 
 ## Métricas
 
-QWK (Quadratic Weighted Kappa), AUC macro OVR y por clase, AUC "RD referible" (grado ≥2 vs <2), accuracy, sensibilidad/especificidad por clase, matriz de confusión.
+- **Clasificación**: QWK, AUC macro OVR, AUC "RD referible" (grado ≥2 vs <2), accuracy, sensibilidad/especificidad por clase, matriz de confusión.
+- **Calibración**: NLL, NLL normalizada, Brier, sa-RPS, ECE (15 bins), reliability diagrams; IC bootstrap por paciente.
+- **Referral**: sensibilidad/especificidad para umbrales de Bayes (k=5/10/20), riesgo-cobertura por entropía.
+- **Segmentación**: Dice, IoU y AUPR por lesión (MA/HE/EX/SE) y mDice.
+- **Explicabilidad**: Pointing Game y Energy-Based Pointing Game.
 
 ## Notas técnicas
 
-- **DAT no está en timm**: el backbone vive en `src/models/vendor/dat/` (código oficial v1, sin dependencia `natten`, solo `torch` + `einops` + `timm`). La atención deformable usa `F.grid_sample` (portable a torch 2.x).
-- **Resolución**: la atención local exige feature maps divisibles por `window_size`. A 512px se usa `window_size=8`; a 384px, `window_size=12` (como el DAT-Base@384 oficial). Las tablas de positional bias se interpolan al cargar los pesos de 224px (`load_pretrained`).
-- **VRAM (RTX 4060 8 GB)**: DAT-Tiny @512 batch 4 + grad_accum 8 (efectivo 32) con AMP bf16 → ~4.5 GB.
-- Los offsets deformables (`forward(x, return_offsets=True)` → `positions`, `references` por etapa) son la materia prima de Deform-CAM (fase 2).
+- **DAT no está en timm**: el backbone vive en `src/models/vendor/dat/` (código oficial v1, sin `natten`, solo `torch` + `einops` + `timm`). La atención deformable usa `F.grid_sample` (portable a torch 2.x).
+- **Resolución**: la atención local exige feature maps divisibles por `window_size` (512→8, 384→12, 256→8). Las tablas de positional bias se interpolan al cargar los pesos (`load_pretrained`) y en dual-res se interpolan on-the-fly.
+- **VRAM (RTX 4060 8 GB)**: DAT-Tiny @512 batch 4 + grad_accum 8 con AMP bf16 → ~4.5 GB.
+- **Calibración**: Dirichlet ajustado en EyePACS val; `evaluate.py` lo aplica automáticamente si el checkpoint trae `dirichlet_coef_`. Temperature scaling se conserva como baseline.
+- **TTA**: `eval_segmenter.py --tta` promedia flips H/V/HV por ventana; es la única optimización que superó la mezcla A2 (0.4734→0.4814).
+- **Limitación principal**: MA (3-8 px) es el cuello de la segmentación; más datos sin coherencia de anotación degradan (ver ablación A3-A8).
