@@ -167,7 +167,7 @@ El subconjunto y los pasos se guardan en `x0_report.json` (`meta.fidelity`) y en
 
 ---
 
-## Enmienda 2 — 2026-10-22 (post-ejecución X0, validez del modelo)
+## Enmienda 2 — 2026-10-22 (post-ejecución X0, validez del modelo; números superseded por Enmienda 4)
 
 **Hallazgo**: el clasificador `dat_tiny_512/best.pt` tiene un domain shift severo
 en IDRiD: accuracy 18/81 = 22.2%, QWK ≈ 0.002, y predice grado 3 en 57/81
