@@ -59,7 +59,6 @@ def main():
     # aplicar calibracion post-hoc si el checkpoint la trae
     # (Dirichlet tiene prioridad: transfiere mejor bajo shift que temperature)
     if 'dirichlet_coef_' in ckpt:
-        import numpy as np
         W = torch.tensor(np.asarray(ckpt['dirichlet_coef_']), dtype=torch.float32)
         b = torch.tensor(np.asarray(ckpt['dirichlet_intercept_']), dtype=torch.float32)
         _orig_forward = model.forward

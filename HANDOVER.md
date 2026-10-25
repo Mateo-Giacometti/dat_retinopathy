@@ -12,7 +12,8 @@
 | Calibración final (Dirichlet) | `checkpoints/dat_tiny_512/best_calibrated_dirichlet.pt` | QWK 0.815 / **0.900** / 0.827; ECE **0.020 / 0.044 / 0.040**; Brier 0.218/0.356/0.321 (val/APTOS/Messidor) | `docs/CALIBRACION.md`, `checkpoints/calibration/` |
 | Referral clínico | Bayes k=10 (P(ref)>0.091) + entropía top-15% | sens ref **0.904 / 0.999 / 0.985**; QWK con cobertura 85%: 0.833/0.930/0.874 | `referral_report.json` |
 | Rigor estadístico | bootstrap por paciente (2000 réplicas) | QWK IC95% 0.815 [0.787,0.841] / 0.900 [0.891,0.908] / 0.827 [0.803,0.848]; ΔAUC<10pp PASS 4/4 | `checkpoints/calibration/bootstrap_report.json` |
-| Deform-CAM | `checkpoints/dat_tiny_512/xai/` | `density_cam` Pointing **0.432** (0.491 en RD≥1), Energy 0.174; IG 0.741/0.137; Grad-CAM++ 0.198/0.075 | `xai_report.json` |
+| Deform-CAM (X0) | `checkpoints/dat_tiny_512/xai_v2/` | `density_cam` PG **0.432** / EPG **0.174** (IDRiD), PG 0.280 / EPG 0.103 (DDR); ROAD 0.114 / 0.207; IG PG 0.741/0.524 | `x0_report.json` |
+| Validez XAI | — | IDRiD accuracy 0.222 / QWK 0.002 (domain shift); DDR 0.623 / 0.475; caveat central en `docs/XAI_EVALUACION.md` | `x0_report.json` |
 | Segmentación final | `checkpoints/seg_abl_A2/best.pt` + TTA | mDice test **0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652); externa (A2 sin TTA) 0.5235 | `eval_test_tta.json` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
@@ -69,7 +70,8 @@
 3. **Fase F — escritura**: sección de calibración/referral + figuras finales (reliability, risk-coverage, ablación).
 4. **Opcional**: threshold tuning ordinal para QWK (no implementado; CPU, barato).
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
-6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
+6. **X1 — Deform-CAM v2**: A/B/C implementados en `src/xai/deform_cam_v2.py` y `scripts/eval_xai_v2.py`; falta correr la ablación y cerrar el gate. La evaluación X0 está cerrada; ver `docs/XAI_EVALUACION.md`.
+7. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
 ## 6. Comandos de verificación rápida
 

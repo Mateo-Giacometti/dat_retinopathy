@@ -113,6 +113,36 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
 | Grad-CAM++ | 0.198 | 0.075 | post-hoc |
 | `density` (sin CAM) | 0.000 | 0.062 | nativo sin clase |
 
+### X0 — evaluación multi-métrica (2026-10-22)
+
+Protocolo: `docs/XAI_PROTOCOLO.md` (Enmiendas 1 y 2). Datos: IDRiD 81 + DDR 225;
+fidelidad sobre 50 por dataset; 25 pasos. Reporte completo:
+`checkpoints/dat_tiny_512/xai_v2/x0_report.json`; análisis:
+`docs/XAI_EVALUACION.md`.
+
+| Dataset | Método | PG ↑ | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ |
+|---|---|---:|---:|---:|---:|---:|
+| IDRiD | density_cam | 0.432 | 0.174 | 0.128 | 0.426 | 0.114 |
+| IDRiD | Grad-CAM++ | 0.198 | 0.075 | 0.188 | 0.501 | 0.191 |
+| IDRiD | HiResCAM | 0.222 | 0.073 | 0.189 | 0.511 | 0.191 |
+| IDRiD | IG | 0.741 | 0.137 | 0.103 | 0.505 | 0.210 |
+| DDR | density_cam | 0.280 | 0.103 | 0.191 | 0.452 | 0.207 |
+| DDR | Grad-CAM++ | 0.084 | 0.036 | 0.189 | 0.578 | 0.209 |
+| DDR | HiResCAM | 0.080 | 0.036 | 0.186 | 0.580 | 0.202 |
+| DDR | IG | 0.524 | 0.077 | 0.175 | 0.524 | 0.258 |
+
+Hallazgos:
+- `density_cam` gana localización (PG/EPG) y ROAD; IG gana PG, deletion,
+  insertion y AOPC; Grad-CAM++/HiResCAM ganan insertion. No hay ganador único.
+- Sanity: `density_cam` Spearman trained-vs-random 0.017; Grad-CAM++ 0.274;
+  HiResCAM 0.142; IG −0.045.
+- Estabilidad flip H: `density_cam` 0.768; Grad-CAM++ 0.963; IG 0.747.
+- **Validez**: IDRiD accuracy 0.222 / QWK 0.002 (predice grado 3 en 57/81);
+  DDR test accuracy 0.623 / QWK 0.475 (223 labels). XAI evalúa atención del
+  modelo, no valida el grado clínico.
+- Target=grado real en IDRiD (exploratorio): `density_cam` PG 0.284 / EPG 0.132;
+  en RD≥1 PG 0.404 / EPG 0.177 (vs 0.491/0.184 con target predicho).
+
 ---
 
 ## Análisis HPO-Seg DAT — ¿Conviene ejecutarlo?

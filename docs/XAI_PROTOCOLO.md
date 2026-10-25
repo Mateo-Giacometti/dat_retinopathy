@@ -144,3 +144,55 @@ Mejorar ≥2 de 4 métricas primarias con IC pareado favorable, PG no cae >0.03,
 - La implementación de ROAD es una aproximación; se documenta.
 - La consistencia con el segmentador no es ground truth; es evidencia convergente.
 - El estudio humano queda para después de X1 y no condiciona el gate técnico.
+
+---
+
+## Enmienda 1 — 2026-10-22 (antes de completar métricas X0)
+
+**Motivo**: el cálculo de deletion/insertion sobre las 306 imágenes × 7 métodos × 50 pasos
+implica ~218k forwards a 512² y excede el presupuesto de tiempo de la fase X0.
+
+**Cambio pre-registrado** (se aplica antes de ver resultados de fidelidad):
+
+1. **Localización** (PG, EPG, Dice/IoU top-k, coverage): todas las imágenes (IDRiD 81 + DDR 225).
+2. **Fidelidad** (deletion/insertion/AOPC): subconjunto estratificado de **50 imágenes por dataset**
+   (IDRiD estratificado por grado; DDR uniforme sobre el listado), **25 pasos**.
+3. **ROAD**: 25 imágenes por dataset dentro del subconjunto de fidelidad, 25 pasos.
+4. **Métodos de fidelidad**: `density`, `density_cam`, `gradcam++`, `hirescam`, `ig`.
+   Los controles `random` y `center` se evalúan solo en localización.
+5. **Sanity y estabilidad**: 20 imágenes para X0 (10 para X1), sin cambios.
+
+El subconjunto y los pasos se guardan en `x0_report.json` (`meta.fidelity`) y en
+`docs/XAI_EVALUACION.md`. No se cambiarán después de ver los resultados.
+
+---
+
+## Enmienda 2 — 2026-10-22 (post-ejecución X0, validez del modelo)
+
+**Hallazgo**: el clasificador `dat_tiny_512/best.pt` tiene un domain shift severo
+en IDRiD: accuracy 18/81 = 22.2%, QWK ≈ 0.002, y predice grado 3 en 57/81
+imágenes. En DDR test (223/225 con label de `DR_grading.csv`) accuracy 62.3%,
+QWK 0.475.
+
+**Consecuencia**: los mapas X0 se generaron con `target=clase predicha`. En
+IDRiD eso significa que `density_cam` explica mayormente la clase 3, no el grado
+real. Las métricas de localización siguen siendo válidas como “¿la atención del
+modelo cae en lesiones?”, pero **no** deben interpretarse como explicación del
+grado verdadero ni como validación clínica.
+
+**Análisis agregado (exploratorio, no cambia el gate)**:
+- Se evaluó `target=grado real` en IDRiD para `density_cam`, Grad-CAM++ y
+  HiResCAM. En las 81 imágenes: `density_cam` PG 0.284 / EPG 0.132 / Dice@10
+  0.139; en RD≥1 (57): PG 0.404 / EPG 0.177 / Dice@10 0.185.
+- El target predicho en RD≥1 da PG 0.491 / EPG 0.184 / Dice@10 0.196. La
+  diferencia es moderada: la atención no es solo un artefacto de la clase
+  incorrecta, pero el domain shift sigue siendo una limitación central.
+
+**Decisión**: el gate X1 se mantiene sobre `target=clase predicha` (fidelidad a
+la decisión del modelo). El análisis con `target=grado real` queda como
+exploratorio y se reporta en `docs/XAI_EVALUACION.md`.
+
+**Labels DDR**: `data/ddr/DR_grading.csv` cubre 223/225 imágenes del test; se
+incorporan para accuracy/QWK y para el flag `correct`. El subset de fidelidad
+DDR se mantiene uniforme (no estratificado) para preservar la comparación
+pareada X0/X1; su distribución por grado se reporta como limitación.

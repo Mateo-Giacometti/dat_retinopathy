@@ -120,8 +120,14 @@ class DeformCAM:
         B = x.shape[0]
         logits, positions, _ = self._run(x)
         probs = F.softmax(logits, dim=1)
-        preds = torch.argmax(probs, dim=1).cpu() if target_class is None \
-            else torch.as_tensor(target_class, device='cpu')
+        if target_class is None:
+            preds = torch.argmax(probs, dim=1).cpu()
+        elif isinstance(target_class, int):
+            preds = torch.full((B,), int(target_class), dtype=torch.long)
+        else:
+            preds = torch.as_tensor(target_class, dtype=torch.long).cpu()
+            if preds.numel() == 1:
+                preds = preds.expand(B)
 
         # ---- variante density: combinacion ponderada de bloques ----
         density = None

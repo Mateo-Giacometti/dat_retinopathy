@@ -1,0 +1,16 @@
+# Configuración de referencia para X0/X1.
+# El script scripts/eval_xai_faithfulness.py recibe estos valores por CLI;
+# este archivo documenta la corrida pre-registrada.
+checkpoint: checkpoints/dat_tiny_512/best.pt
+out: checkpoints/dat_tiny_512/xai_v2
+datasets: [idrid, ddr]
+methods: [density, density_cam, gradcam++, hirescam, ig, random, center]
+primary_metrics: [epg, deletion_auc, insertion_auc, road_auc]
+steps: 25
+road_images: 50
+road_steps: 25
+bootstrap: 2000
+stability_images: 20
+sanity_images: 20
+ig_steps: 25
+seed: 42

@@ -56,6 +56,29 @@ def gradcam_plus_plus(model, x, target_class=None):
     return cam.detach().cpu(), target_class
 
 
+@torch.enable_grad()
+def hirescam(model, x, target_class=None):
+    """HiResCAM: producto elemento a elemento entre gradiente y feature map."""
+    x = x.clone().requires_grad_(True)
+    captured, handle = _hook_cls_norm(model)
+    model.eval()
+
+    logits = model(x)
+    if target_class is None:
+        target_class = int(logits.argmax(dim=1)[0])
+    score = logits[0, target_class]
+
+    fmap = captured['fmap'][0]                        # [C, H, W]
+    grads = torch.autograd.grad(score, captured['fmap'])[0][0]
+    handle.remove()
+
+    cam = torch.relu((grads * fmap).sum(dim=0))
+    cam = F.interpolate(cam[None, None], size=x.shape[-2:],
+                        mode='bilinear', align_corners=False)[0, 0]
+    cam = cam / (cam.amax() + 1e-8)
+    return cam.detach().cpu(), target_class
+
+
 def integrated_gradients(model, x, target_class=None, steps: int = 50):
     """Integrated Gradients con baseline cero (imagen normalizada)."""
     from captum.attr import IntegratedGradients
