@@ -108,65 +108,93 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
 
 | Método | Pointing Game | Energy PG | Tipo |
 |---|---|---|---|
-| Deform-CAM `density_cam` | **0.432** (0.491 en RD≥1) | **0.174** (0.184) | nativo |
+| Deform-CAM `density_cam` | **0.432** (0.443 en RD≥1) | **0.174** (0.172) | nativo |
 | Integrated Gradients | 0.741 | 0.137 | post-hoc |
 | Grad-CAM++ | 0.198 | 0.075 | post-hoc |
 | `density` (sin CAM) | 0.000 | 0.062 | nativo sin clase |
 
+### Corrección de labels IDRiD (Enmienda 4, 2026-10-22)
+
+`prepare_idrid.py` concatenaba los CSV de grading train/test y normalizaba IDs;
+como ambos empiezan en 001, **42/81 labels estaban mal**. Se corrigió mapeando
+cada split contra su CSV. Distribución corregida: `[11,4,25,19,22]`.
+IDRiD corregido: accuracy **0.284**, QWK **−0.045**, 23/81 correctos.
+Los X0/X1 previos a este fix quedan **superseded**.
+
 ### X0 — evaluación multi-métrica (2026-10-22)
 
-Protocolo: `docs/XAI_PROTOCOLO.md` (Enmiendas 1 y 2). Datos: IDRiD 81 + DDR 225;
-fidelidad sobre 50 por dataset; 25 pasos. Reporte completo:
-`checkpoints/dat_tiny_512/xai_v2/x0_report.json`; análisis:
+Protocolo: `docs/XAI_PROTOCOLO.md` (Enmiendas 1–4). Datos: IDRiD 81 + DDR 225;
+fidelidad 50/dataset; 25 pasos. Reporte: `x0_report.json`; análisis:
 `docs/XAI_EVALUACION.md`.
 
 | Dataset | Método | PG ↑ | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ |
 |---|---|---:|---:|---:|---:|---:|
-| IDRiD | density_cam | 0.432 | 0.174 | 0.128 | 0.426 | 0.114 |
-| IDRiD | Grad-CAM++ | 0.198 | 0.075 | 0.188 | 0.501 | 0.191 |
-| IDRiD | HiResCAM | 0.222 | 0.073 | 0.189 | 0.511 | 0.191 |
-| IDRiD | IG | 0.741 | 0.137 | 0.103 | 0.505 | 0.210 |
-| DDR | density_cam | 0.280 | 0.103 | 0.191 | 0.452 | 0.207 |
-| DDR | Grad-CAM++ | 0.084 | 0.036 | 0.189 | 0.578 | 0.209 |
-| DDR | HiResCAM | 0.080 | 0.036 | 0.186 | 0.580 | 0.202 |
-| DDR | IG | 0.524 | 0.077 | 0.175 | 0.524 | 0.258 |
+| IDRiD | density_cam | 0.432 | **0.174** | **0.125** | 0.447 | **0.119** |
+| IDRiD | Grad-CAM++ | 0.198 | 0.075 | 0.189 | 0.520 | 0.143 |
+| IDRiD | HiResCAM | 0.222 | 0.073 | 0.190 | 0.529 | 0.145 |
+| IDRiD | IG | **0.741** | 0.137 | **0.099** | **0.522** | 0.188 |
+| DDR | density_cam | 0.280 | **0.103** | 0.191 | 0.452 | **0.207** |
+| DDR | Grad-CAM++ | 0.084 | 0.036 | 0.189 | **0.578** | 0.209 |
+| DDR | HiResCAM | 0.080 | 0.036 | **0.186** | **0.580** | 0.202 |
+| DDR | IG | **0.524** | 0.077 | **0.175** | 0.524 | 0.258 |
 
 Hallazgos:
-- `density_cam` gana localización (PG/EPG) y ROAD; IG gana PG, deletion,
-  insertion y AOPC; Grad-CAM++/HiResCAM ganan insertion. No hay ganador único.
-- Sanity: `density_cam` Spearman trained-vs-random 0.017; Grad-CAM++ 0.274;
-  HiResCAM 0.142; IG −0.045.
+- `density_cam` gana **EPG** de forma robusta; IG gana PG, deletion e insertion;
+  Grad-CAM++/HiResCAM ganan insertion. No hay ganador único.
+- Sanity (seed 42): `density_cam` 0.047; Grad-CAM++ 0.398; HiResCAM 0.368;
+  IG −0.018. `density_cam` es el que menos se parece al modelo random.
 - Estabilidad flip H: `density_cam` 0.768; Grad-CAM++ 0.963; IG 0.747.
-- **Validez**: IDRiD accuracy 0.222 / QWK 0.002 (predice grado 3 en 57/81);
-  DDR test accuracy 0.623 / QWK 0.475 (223 labels). XAI evalúa atención del
-  modelo, no valida el grado clínico.
-- Target=grado real en IDRiD (exploratorio): `density_cam` PG 0.284 / EPG 0.132;
-  en RD≥1 PG 0.404 / EPG 0.177 (vs 0.491/0.184 con target predicho).
+- Validez corregida: IDRiD 0.284/−0.045 (predice grado 3 en 56/81); DDR
+  0.623/0.475 (223 labels). XAI evalúa atención, no valida el grado clínico.
+
+### X0-bis — validez y subsets (2026-10-22)
+
+Reporte: `x0_bis_report.json`; oracle: `x0_gt_report.json`.
+
+| Dataset | Subset | Método | PG ↑ | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ |
+|---|---|---|---:|---:|---:|---:|---:|
+| IDRiD | all (81) | density_cam | 0.432 | **0.174** | 0.125 | 0.447 | **0.119** |
+| IDRiD | all (81) | IG | **0.741** | 0.137 | **0.099** | **0.522** | 0.188 |
+| IDRiD | RD≥1 (70) | density_cam | 0.443 | **0.172** | 0.128 | 0.450 | **0.123** |
+| IDRiD | RD≥1 (70) | IG | **0.714** | 0.135 | **0.103** | **0.521** | 0.188 |
+| IDRiD | correct (23) | density_cam | 0.261 | **0.164** | 0.135 | 0.454 | **0.170** |
+| IDRiD | correct (23) | IG | **0.696** | 0.137 | **0.117** | **0.527** | 0.249 |
+| DDR | all (223) | density_cam | 0.283 | **0.104** | 0.191 | 0.452 | **0.207** |
+| DDR | all (223) | IG | **0.529** | 0.077 | **0.175** | **0.524** | 0.258 |
+| DDR | correct (139) | density_cam | 0.273 | **0.107** | 0.222 | 0.467 | **0.237** |
+| DDR | correct (139) | IG | **0.496** | 0.076 | **0.173** | **0.541** | 0.281 |
+
+- Ranking EPG/Dice@10 estable (Kendall τ = 1.00 entre all/RD≥1/correct); PG
+  inestable en IDRiD correct (τ = 0.40).
+- Oracle IDRiD all: `density_cam` PG 0.432→0.321 y EPG 0.174→0.149 con
+  target=GT; en RD≥1 la caída no es significativa (PG −0.071 IC [−0.143,0.000]).
+- Decisión: **DDR primario para fidelidad a la decisión**; **IDRiD RD≥1 primario
+  para localización/stress test**; IDRiD correct solo exploratorio.
 
 ### X1 — Deform-CAM v2 (ablación negativa, 2026-10-22)
 
 Variantes: A = atención ponderada por gradiente; B = A + Deform-Rollout;
-C = offset field; C_full = A+B+C. Reporte: `checkpoints/dat_tiny_512/xai_v2/x1_report.json`.
+C = offset field; C_full = A+B+C. Reporte: `x1_report.json`.
 
 | Dataset | Run | PG ↑ | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ |
 |---|---|---:|---:|---:|---:|---:|
-| IDRiD | x1_0 density_cam | 0.432 | **0.174** | **0.128** | **0.426** | **0.116** |
-| IDRiD | x1_a + grad | **0.457** | 0.092 | 0.127 | 0.371 | 0.152 |
-| IDRiD | x1_b + rollout | 0.395 | 0.088 | 0.127 | 0.370 | 0.151 |
-| IDRiD | x1_c offset | 0.000 | 0.041 | 0.154 | 0.357 | 0.186 |
-| IDRiD | x1_c_full | 0.012 | 0.080 | 0.132 | 0.371 | 0.153 |
+| IDRiD | x1_0 density_cam | 0.432 | **0.174** | **0.125** | **0.447** | **0.120** |
+| IDRiD | x1_a + grad | **0.457** | 0.092 | 0.124 | 0.391 | 0.154 |
+| IDRiD | x1_b + rollout | 0.395 | 0.088 | 0.122 | 0.388 | 0.154 |
+| IDRiD | x1_c offset | 0.000 | 0.041 | 0.151 | 0.371 | 0.194 |
+| IDRiD | x1_c_full | 0.012 | 0.080 | 0.127 | 0.390 | 0.158 |
 | DDR | x1_0 density_cam | 0.280 | **0.103** | **0.191** | **0.452** | **0.206** |
 | DDR | x1_a + grad | **0.311** | 0.055 | 0.211 | 0.364 | 0.241 |
 | DDR | x1_b + rollout | 0.302 | 0.051 | 0.212 | 0.363 | 0.242 |
 | DDR | x1_c offset | 0.000 | 0.022 | 0.234 | 0.361 | 0.281 |
 | DDR | x1_c_full | 0.036 | 0.043 | 0.214 | 0.366 | 0.247 |
 
-Gate pre-registrado (≥2/4 métricas primarias + PG drop ≤0.03): **FAIL 0/4**
-en ambos datasets (`x1_gate.json`). D/E/F no se ejecutaron.
+Gate (≥2/4 métricas primarias + PG drop ≤0.03): **FAIL 0/4** en ambos datasets
+(`x1_gate.json`). D/E/F no se ejecutaron.
 
-DAS (offset field): energía dentro de lesión 0.041 IDRiD / 0.022 DDR, sobre
-azar 2.70× / 5.44×; MA 0.0014 / 0.0008, sobre azar 1.42× / 3.98×. El offset
-captura lesiones grandes, no microlesiones.
+DAS: energía dentro de lesión 0.041 IDRiD / 0.022 DDR, sobre azar 2.70× / 5.44×;
+MA 0.0014/0.0008, sobre azar 1.42× / 3.98×. El offset captura lesiones grandes,
+no microlesiones.
 
 Conclusión: el CAM clase-discriminativo es esencial; reemplazar densidad por
 gradiente concentra la masa (sube PG, baja EPG/insertion) y el offset solo no

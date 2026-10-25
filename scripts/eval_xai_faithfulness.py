@@ -525,6 +525,9 @@ def run_sanity(records, methods, model, device, out: Path, cfg, n_images: int,
     try:
         ckpt = torch.load(ROOT / 'checkpoints/dat_tiny_512/best.pt',
                           map_location='cpu', weights_only=False)
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
         random_model = build_random_model(ckpt['config'], device)
     except Exception as exc:
         print(f'sanity: no se pudo construir modelo random: {exc}')

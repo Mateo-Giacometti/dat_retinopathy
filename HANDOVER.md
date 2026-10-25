@@ -1,6 +1,6 @@
 # Handover — Estado del proyecto para próxima sesión
 
-> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD al cierre de X1**: `afe6826` (36 commits, 33 ahead de `origin/main`)
+> **Última actualización**: 2026-10-22 · **Branch**: `main` · **HEAD al iniciar X0-bis**: `14052ba` (labels IDRiD corregidos)
 > **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo**: build
 > **Nota**: este archivo reemplaza el handover del 2025-09-05 (desactualizado). El detalle experimental completo está en `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md` y `docs/ABLACION_DATOS.md`.
 
@@ -12,9 +12,10 @@
 | Calibración final (Dirichlet) | `checkpoints/dat_tiny_512/best_calibrated_dirichlet.pt` | QWK 0.815 / **0.900** / 0.827; ECE **0.020 / 0.044 / 0.040**; Brier 0.218/0.356/0.321 (val/APTOS/Messidor) | `docs/CALIBRACION.md`, `checkpoints/calibration/` |
 | Referral clínico | Bayes k=10 (P(ref)>0.091) + entropía top-15% | sens ref **0.904 / 0.999 / 0.985**; QWK con cobertura 85%: 0.833/0.930/0.874 | `referral_report.json` |
 | Rigor estadístico | bootstrap por paciente (2000 réplicas) | QWK IC95% 0.815 [0.787,0.841] / 0.900 [0.891,0.908] / 0.827 [0.803,0.848]; ΔAUC<10pp PASS 4/4 | `checkpoints/calibration/bootstrap_report.json` |
-| Deform-CAM (X0) | `checkpoints/dat_tiny_512/xai_v2/` | `density_cam` PG **0.432** / EPG **0.174** (IDRiD), PG 0.280 / EPG 0.103 (DDR); ROAD 0.114 / 0.207; IG PG 0.741/0.524 | `x0_report.json` |
-| Validez XAI | — | IDRiD accuracy 0.222 / QWK 0.002 (domain shift); DDR 0.623 / 0.475; caveat central en `docs/XAI_EVALUACION.md` | `x0_report.json` |
+| Deform-CAM (X0) | `checkpoints/dat_tiny_512/xai_v2/` | `density_cam` PG **0.432** / EPG **0.174** (IDRiD), PG 0.280 / EPG 0.103 (DDR); ROAD 0.119 / 0.207; IG PG 0.741/0.524 | `x0_report.json` |
+| Validez XAI | — | IDRiD accuracy **0.284** / QWK **−0.045** (domain shift); DDR 0.623 / 0.475; caveat central en `docs/XAI_EVALUACION.md` | `x0_report.json`, `x0_bis_report.json` |
 | Deform-CAM v2 (X1) | `checkpoints/dat_tiny_512/xai_v2/` | A/B/C **no superan** a `density_cam`: gate 0/4 ambos datasets; se conserva `density_cam` | `x1_report.json`, `x1_gate.json` |
+| X0-bis | `checkpoints/dat_tiny_512/xai_v2/` | DDR primario para fidelidad a la decisión; IDRiD RD≥1 stress test; IDRiD correct (23) exploratorio | `x0_bis_report.json`, `x0_gt_report.json` |
 | Segmentación final | `checkpoints/seg_abl_A2/best.pt` + TTA | mDice test **0.4814** (MA 0.302 / HE 0.439 / EX 0.533 / SE 0.652); externa (A2 sin TTA) 0.5235 | `eval_test_tta.json` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
@@ -64,6 +65,7 @@
 16. TJDR: colores de máscara sin mapa; resuelto con colormap de Labelme + código tercero + auditoría empírica (rojo→EX, verde→HE, amarillo→MA, azul→SE).
 17. Confusión `retles` vs `fgadr`: carpeta y script renombrados; cada dataset vive en `data/<nombre-real>/`.
 18. Reboots nocturnos mataron runners monolíticos → usar runs individuales reanudables.
+19. Labels IDRiD: `prepare_idrid.py` concatenaba grading train/test y colisionaba IDs (42/81 labels mal). Fix: mapear cada split contra su CSV; distribución corregida `[11,4,25,19,22]`. Resultados X0/X1 previos superseded.
 
 ## 5. Qué falta (orden sugerido)
 
@@ -108,7 +110,7 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 
 ## 7. Estado de git
 
-`main` limpio. Al cierre de X1: 36 commits, 33 ahead de `origin/main`. Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
+`main` limpio al iniciar X0-bis (HEAD `14052ba`). Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
 
 ## 8. Notas para el tutor
 

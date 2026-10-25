@@ -250,3 +250,28 @@ X1**. Se pre-registra antes de ejecutar los análisis.
   actualizados.
 
 **No se toca** `density_cam` ni el gate X1. X1-A/B/C sigue FAIL.
+
+---
+
+## Enmienda 4 — 2026-10-22 (corrección de labels IDRiD)
+
+**Bug encontrado después de X0-bis**: `scripts/prepare_idrid.py` concatenaba los
+CSV de grading de train y test y normalizaba los IDs (`IDRiD_001` → `IDRiD_01`).
+Como ambos CSV empiezan en `IDRiD_001`, los IDs de train colisionaban con los de
+test y **42/81 labels de `idrid_seg.csv` quedaron mal**. Ejemplo: `IDRiD_29`
+tenía label 0 (test) cuando su label de train es 2.
+
+**Fix**: cada split de segmentación se mapea contra su propio CSV de grading
+(`train` con train, `test` con test), con verificación de duplicados.
+Distribución corregida: `[11, 4, 25, 19, 22]` para grados 0–4 (antes
+`[24, 3, 23, 19, 12]`).
+
+**Consecuencia**:
+- La accuracy IDRiD corregida es **0.284** (23/81) y QWK ≈ **−0.045** en el
+  pipeline X0 (`evaluate.py` da −0.064 por diferencias de inferencia bf16).
+- El domain shift sigue siendo severo; la conclusión de Enmienda 2 se mantiene,
+  pero **los números de Enmienda 2 quedan superseded**.
+- Se regeneraron `idrid_seg.csv`, las métricas X0, la ablación X1, X0-bis y los
+  mapas oracle. Los mapas `target=predicho` no cambiaron (la predicción no
+  depende del label); los mapas `target=GT` sí se regeneraron.
+- Los resultados X0/X1 previos a este fix no deben citarse.
