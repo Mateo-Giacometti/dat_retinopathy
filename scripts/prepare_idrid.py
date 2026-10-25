@@ -65,18 +65,22 @@ def crop_mask(mask, box):
     return mask[y0:y1, x0:x1]
 
 
-def load_grading():
-    frames = []
-    for csv in (GRAD_TRAIN_CSV, GRAD_TEST_CSV):
-        df = pd.read_csv(csv)
-        df = df.iloc[:, :2]
-        df.columns = ['image', 'level']
-        frames.append(df)
-    grad = pd.concat(frames, ignore_index=True)
-    # IDRiD_001 (3 digitos) -> IDRiD_01 (2 digitos): quitar ceros y re-padear a 2
-    grad['image'] = grad['image'].str.replace(r'^IDRiD_0+', 'IDRiD_', regex=True)
-    grad['image'] = grad['image'].apply(lambda s: f'IDRiD_{int(s.split("_")[1]):02d}')
-    return grad
+def load_grading(csv_path):
+    """Carga un CSV de grading y normaliza IDRiD_001 -> IDRiD_01.
+
+    IMPORTANTE: train y test tienen IDs superpuestos (ambos empiezan en 001).
+    Se deben mapear contra el split correcto de segmentacion; concatenarlos
+    produce colisiones y labels incorrectos.
+    """
+    df = pd.read_csv(csv_path)
+    df = df.iloc[:, :2]
+    df.columns = ['image', 'level']
+    df['image'] = df['image'].str.replace(r'^IDRiD_0+', 'IDRiD_', regex=True)
+    df['image'] = df['image'].apply(lambda s: f'IDRiD_{int(s.split("_")[1]):02d}')
+    dup = df['image'].duplicated().sum()
+    if dup:
+        raise ValueError(f'{csv_path}: {dup} IDs duplicados tras normalizar')
+    return dict(zip(df['image'], df['level']))
 
 
 def process_one(name, split, grad_level):
@@ -118,8 +122,10 @@ def process_one(name, split, grad_level):
 
 
 def main():
-    grad = load_grading()
-    levels = dict(zip(grad['image'], grad['level']))
+    levels = {
+        'a. Training': load_grading(GRAD_TRAIN_CSV),
+        'b. Testing': load_grading(GRAD_TEST_CSV),
+    }
 
     os.makedirs(OUT_IMG, exist_ok=True)
     rows = []
@@ -127,7 +133,7 @@ def main():
         img_dir = os.path.join(SEG_ROOT, '1. Original Images', f'{split} Set')
         names = sorted(f[:-4] for f in os.listdir(img_dir) if f.endswith('.jpg'))
         for name in tqdm(names, desc=f'{split}'):
-            level = levels.get(name)
+            level = levels[split].get(name)
             if level is None:
                 print(f'  WARNING: {name} sin grado en CSV, nivel=NaN')
             row = process_one(name, split, level)
