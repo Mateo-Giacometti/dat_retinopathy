@@ -89,7 +89,8 @@ def dice_iou_aupr(pred, gt, prob=None):
     return dice, iou, aupr
 
 
-def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False):
+def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False,
+                  thresholds=None):
     """Evalua sliding-window sobre datasets dados. Devuelve dict de promedios."""
     results = {n: {'dice': [], 'iou': [], 'aupr': []} for n in NAMES[1:]}
     results['mean'] = {'dice': [], 'iou': [], 'aupr': []}
@@ -110,6 +111,12 @@ def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False)
             probs = sliding_window_predict(model, img, patch_size, stride, device,
                                              tta=tta)
             pred = probs.argmax(0)  # [H,W] 0..4
+            if thresholds is not None:
+                thr = np.array([0.0] + [thresholds[k] for k in NAMES[1:]],
+                               dtype='float32')
+                keep = probs.max(0) >= thr[pred]
+                pred = pred.copy()
+                pred[~keep] = 0
 
             gt_arr = np.load(os.path.join(mask_dir, f'{name}.npy'))  # (4, H, W)
             # gt_arr ya esta en el mismo crop que img (full-res), pero probs es
@@ -163,6 +170,8 @@ def main():
                          'Ej. maples,diaretdb1,tjdr,tjdr_uwf para val externa.')
     ap.add_argument('--tta', action='store_true',
                     help='test-time augmentation (flips H/V/HV promediados)')
+    ap.add_argument('--thresholds', default=None,
+                    help='JSON con thresholds por clase (tune_seg_thresholds.py)')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
 
@@ -186,10 +195,17 @@ def main():
         _csv = os.path.join(ROOT, 'data/splits/seg_fullres_test.csv')
         datasets = sorted(pd.read_csv(_csv)['dataset'].unique().tolist())
     print(f'datasets a evaluar: {datasets}')
+    thresholds = None
+    if args.thresholds:
+        tp = Path(args.thresholds)
+        if not tp.is_absolute():
+            tp = ROOT / tp
+        thresholds = json.load(open(tp))['thresholds']
+        print(f'thresholds: {thresholds}')
 
     results = evaluate_sets(model, datasets, args.split,
                             args.patch_size, args.stride, device,
-                            tta=args.tta)
+                            tta=args.tta, thresholds=thresholds)
     summary = summarize(results)
 
     out = args.out or os.path.join(os.path.dirname(args.checkpoint),

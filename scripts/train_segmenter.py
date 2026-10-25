@@ -126,56 +126,47 @@ def main():
     device = 'cuda'
 
     # --- datos full-res desde seg_fullres_train.csv (fuente de verdad) ---
-    # data.datasets (lista, opcional) filtra fuentes para ablacion; default: todas.
+    # Validacion: split desde train (seg_fullres_val.csv). NUNCA usar test para
+    # early stopping; test se reserva para la evaluacion final.
     import pandas as pd
     train_pairs, val_pairs = [], []
     _train_csv = os.path.join(ROOT, 'data/splits/seg_fullres_train.csv')
-    _test_csv = os.path.join(ROOT, 'data/splits/seg_fullres_test.csv')
+    _val_csv = os.path.join(ROOT, cfg['data'].get(
+        'val_csv', 'data/splits/seg_fullres_val.csv'))
     _want = cfg['data'].get('datasets', None)  # None = todas
+    _val_keys = set()
+    if os.path.exists(_val_csv):
+        _vdf = pd.read_csv(_val_csv)
+        if _want is not None:
+            _vdf = _vdf[_vdf['dataset'].isin(_want)]
+        _val_keys = set(zip(_vdf['dataset'], _vdf['image']))
+        for _, r in _vdf.iterrows():
+            ds, name = r['dataset'], r['image']
+            ip = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/images/{name}.jpg')
+            mp = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/masks/{name}.npy')
+            if os.path.exists(ip) and os.path.exists(mp):
+                val_pairs.append({'img_path': ip, 'mask_path': mp})
+        print(f'val split: {len(val_pairs)} pares desde {_val_csv}')
+    else:
+        print(f'ADVERTENCIA: no existe {_val_csv}; se hara split 10% desde train')
     if os.path.exists(_train_csv):
         _df = pd.read_csv(_train_csv)
         if _want is not None:
             _df = _df[_df['dataset'].isin(_want)]
         for _, r in _df.iterrows():
             ds, name = r['dataset'], r['image']
+            if (ds, name) in _val_keys:
+                continue
             ip = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/images/{name}.jpg')
             mp = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/train/masks/{name}.npy')
             if os.path.exists(ip) and os.path.exists(mp):
                 train_pairs.append({'img_path': ip, 'mask_path': mp})
     if _want is not None:
-        print(f'filtro datasets: {_want} -> {len(train_pairs)} pares train')
-    _val_sets = []
-    if os.path.exists(_test_csv):
-        _val_sets = sorted(pd.read_csv(_test_csv)['dataset'].unique().tolist())
-    else:
-        _val_sets = ['ddr', 'idrid']
-    for ds in _val_sets:
-        for split in ('test',):
-            img_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/{split}/images')
-            mask_dir = os.path.join(ROOT, f'data/processed/seg_fullres/{ds}/{split}/masks')
-            if not os.path.isdir(img_dir):
-                continue
-            for f in sorted(os.listdir(img_dir)):
-                if f.endswith('.jpg'):
-                    val_pairs.append({'img_path': os.path.join(img_dir, f),
-                                      'mask_path': os.path.join(mask_dir, f[:-4] + '.npy')})
+        print(f'filtro datasets: {_want} -> {len(train_pairs)} train / {len(val_pairs)} val')
 
-    # fallback si aun no existe seg_fullres (S1 no ejecutado): usar las caches 512
     if not train_pairs:
-        print('ADVERTENCIA: seg_fullres no encontrado, usando caches 512 como fallback')
-        for csv, img_dir, mask_sub in [
-            ('data/splits/seg_fullres_train.csv', None, None),
-        ]:
-            pass
-        # fallback 512
-        for f in sorted(os.listdir('data/processed/ddr_seg_512')):
-            if f.endswith('.jpg'):
-                train_pairs.append({'img_path': f'data/processed/ddr_seg_512/{f}',
-                                    'mask_path': f'data/processed/ddr_masks_512/ALL/{f[:-4]}.png'})
-        # no ideal; el usuario debe ejecutar prepare_seg_data.py primero
-        raise SystemExit('Ejecutar primero: python scripts/prepare_seg_data.py')
+        raise SystemExit('No hay pares train. Ejecutar scripts/prepare_seg_data.py.')
 
-    # split train/val por imagen (90/10) si val_pairs vacio (e.g. no hay test fullres aun)
     if not val_pairs:
         import random
         random.seed(42)

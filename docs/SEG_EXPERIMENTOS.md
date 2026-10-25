@@ -1,0 +1,81 @@
+# Experimentos de segmentación — E0/E1/E2
+
+> Inicio: 2026-10-25. Objetivo: corregir el protocolo de validación, mejorar MA
+> y acercar el mDice test a 0.50–0.52. Test fijo: DDR 225 + IDRiD 27.
+
+## E0 — Protocolo honesto
+
+### Hallazgo
+
+`scripts/train_segmenter.py` usaba `seg_fullres_test.csv` como validación para
+early stopping. Eso es **leakage**: el test participó de la selección del
+checkpoint. Los 0.4814 de A2+TTA son optimistas.
+
+### Fix
+
+- `scripts/make_seg_val.py`: crea `data/splits/seg_fullres_val.csv` (15% del
+  train, estratificado por dataset, seed 42) y symlinks `val/` para evaluación.
+- `scripts/train_segmenter.py`: usa `val_csv` desde train; nunca test.
+- `configs/segmenter_abl_A2_val.yaml`: reentreno de A2 con val real.
+- Test se evalúa **una sola vez** al final.
+
+### Split A2
+
+| Split | ddr | idrid | tjdr_uwf | Total |
+|---|---:|---:|---:|---:|
+| Train | 326 | 46 | 209 | 581 |
+| Val | 57 | 8 | 37 | 102 |
+| Test fijo | 225 | 27 | — | 252 |
+
+### Run E0-A2-val
+
+| Campo | Valor |
+|---|---|
+| Config | `configs/segmenter_abl_A2_val.yaml` |
+| Checkpoint | `checkpoints/seg_abl_A2_val/best.pt` |
+| Épocas | 40 (early stop 8) |
+| Selección | val mDice (patch val) |
+| Test | pendiente, una vez |
+
+## E1 — Quick wins de inferencia
+
+| ID | Experimento | Estado |
+|---|---|---|
+| S1.1 | TTA flips | pendiente |
+| S1.2 | grid patch/stride (256/128, 256/64, 384/128, 384/64) | pendiente |
+| S1.3 | threshold tuning por clase (`tune_seg_thresholds.py`) | pendiente |
+| S1.4 | post-proceso (componentes/tamaño) | pendiente |
+| S1.5 | model soup/ensemble | pendiente |
+
+Regla: tuning en val; test una vez con la mejor config.
+
+## E2 — HRDecoder / MA two-stage
+
+| ID | Experimento | Estado |
+|---|---|---|
+| S2a | HR-FPN con supervisión alta resolución | pendiente |
+| S2b | HRDecoder HRL/HFF | pendiente |
+| S3 | MA two-stage (candidatos + refiner) | pendiente |
+
+Gates:
+- S2: mDice test ≥ max(0.50, E1 best) y MA ≥ 0.33.
+- S3: MA +0.03 vs E2 y mDice global no baja.
+
+## Registro de runs
+
+| ID | Fecha | Config/cambio | Val mDice | Test mDice | MA test | Nota |
+|---|---|---|---:|---:|---:|---|
+| E0-A2-val | 2026-10-25 | A2 + val real | pendiente | pendiente | pendiente | corrige leakage |
+| S1.1 | — | TTA flips | — | — | — | — |
+| S1.2 | — | patch/stride | — | — | — | — |
+| S1.3 | — | thresholds | — | — | — | — |
+
+## Reproducibilidad
+
+```bash
+python scripts/make_seg_val.py
+python scripts/train_segmenter.py --config configs/segmenter_abl_A2_val.yaml
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2_val/best.pt \
+  --split test --tta
+python scripts/tune_seg_thresholds.py --checkpoint checkpoints/seg_abl_A2_val/best.pt
+```
