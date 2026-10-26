@@ -118,7 +118,10 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
   (4 claves faltantes: la rama HR nueva).
 - Smoke 1 época: val mDice 0.3912 (vs 0.3903 del A2_val completo).
 - Full 40 épocas, early stop 8; log `/tmp/seg_hrfpn384.log`.
-- Épocas: 1 = 0.3967; 2 = 0.3952 (aún temprano).
+- Épocas: 1 = 0.3967; 2 = 0.3952; 8 = **0.4006**; early stop en 16/40.
+- Threshold tuning val (384/128): MA 0.35 (Dice 0.392), HE 0.40 (0.466),
+  EX 0.70 (0.509), SE 0.60 (0.550) → media **0.4791** vs 0.4529 de A2_val.
+- Test TTA + thresholds: en curso (`/tmp/eval_hrfpn_test.log`).
 - Test se evaluará una vez al cerrar, con TTA + thresholds val.
 
 | ID | Experimento | Estado |
@@ -139,7 +142,7 @@ Gates:
 | S1.1 | 2026-10-25 | TTA flips | — | 0.4089 | 0.2808 | baseline honesto |
 | S1.2 | 2026-10-25 | patch/stride val | 0.4185 (256/128) | — | — | grid detenido por tiempo; 256/64 incompleto |
 | S1.3 | 2026-10-25 | thresholds val | **0.4529** | **0.4255** | 0.2808 | +0.0166 vs 0.4089 test TTA |
-| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | smoke 0.3912 (1 ép.) | en curso | — | ~2.5 min/época |
+| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | **0.4006** (ep.8) | en curso (TTA) | — | 16/40, early stop |
 
 ## Reproducibilidad
 
