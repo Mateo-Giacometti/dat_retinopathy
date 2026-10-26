@@ -113,7 +113,10 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
 - Threshold tuning por clase en val: val 0.4185→**0.4529**; test TTA
   0.4089→**0.4255** (HE 0.371, SE 0.524; MA/EX igual).
 - Grid patch/stride en val: 256/128 = 0.4185; 256/64 se detuvo por runtime.
-- Checkpoint: `checkpoints/seg_abl_A2_val/best.pt`.
+- **E2 HR-FPN 384 + TTA + thresholds: test mDice 0.4862** (MA 0.311 / HE 0.433
+  / EX 0.529 / SE 0.672). Mejor final; supera A2_val 0.4255 y el 0.4814
+  histórico (test-selected).
+- Checkpoints: `seg_abl_A2_val/best.pt`, `seg_hrfpn_384/best.pt`.
 - Detalle: `docs/SEG_EXPERIMENTOS.md`.
 
 ---

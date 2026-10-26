@@ -121,7 +121,24 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 - Épocas: 1 = 0.3967; 2 = 0.3952; 8 = **0.4006**; early stop en 16/40.
 - Threshold tuning val (384/128): MA 0.35 (Dice 0.392), HE 0.40 (0.466),
   EX 0.70 (0.509), SE 0.60 (0.550) → media **0.4791** vs 0.4529 de A2_val.
-- Test TTA + thresholds: en curso (`/tmp/eval_hrfpn_test.log`).
+- Test TTA + thresholds: **mDice 0.4862** (MA 0.311 / HE 0.433 / EX 0.529 /
+  SE 0.672); IoU 0.408, AUPR 0.320.
+
+### Decisión E2
+
+**Se adopta HR-FPN 384 + TTA + thresholds como segmentador final**:
+`checkpoints/seg_hrfpn_384/best.pt` + `thresholds_val_p384_s128.json`.
+
+| Sistema | mDice test |
+|---|---:|
+| A2_val TTA (baseline honesto) | 0.4089 |
+| A2_val TTA + thresholds | 0.4255 |
+| **HR-FPN 384 TTA + thresholds** | **0.4862** |
+| A2 histórico (test-selected, inválido) | 0.4814 |
+
+HR-FPN supera al baseline honesto por **+0.077** y al A2 histórico por +0.005,
+pero ahora con selección/umbrales en val. Es la primera mejora grande de la
+línea de segmentación.
 - Test se evaluará una vez al cerrar, con TTA + thresholds val.
 
 | ID | Experimento | Estado |
@@ -142,7 +159,7 @@ Gates:
 | S1.1 | 2026-10-25 | TTA flips | — | 0.4089 | 0.2808 | baseline honesto |
 | S1.2 | 2026-10-25 | patch/stride val | 0.4185 (256/128) | — | — | grid detenido por tiempo; 256/64 incompleto |
 | S1.3 | 2026-10-25 | thresholds val | **0.4529** | **0.4255** | 0.2808 | +0.0166 vs 0.4089 test TTA |
-| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | **0.4006** (ep.8) | en curso (TTA) | — | 16/40, early stop |
+| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | **0.4006** (ep.8) | **0.4862** | 0.3111 | **mejor final**; TTA+thresholds |
 
 ## Reproducibilidad
 
