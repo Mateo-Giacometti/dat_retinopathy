@@ -49,6 +49,19 @@ checkpoint. Los 0.4814 de A2+TTA son optimistas.
 
 Regla: tuning en val; test una vez con la mejor config.
 
+### S1.3 — Threshold tuning (val 256/128)
+
+| Clase | Threshold | Dice val (default 0.5 → best) |
+|---|---:|---:|
+| MA | 0.20 | 0.436 → 0.436 |
+| HE | 0.75 | 0.259 → 0.328 |
+| EX | 0.45 | 0.532 → 0.532 |
+| SE | 0.70 | 0.446 → 0.516 |
+| **mDice** | — | **0.4185 → 0.4529** |
+
+El umbral por clase mejora HE/SE en val; MA no cambia porque su probabilidad
+ya está baja. Test con TTA + thresholds: pendiente.
+
 ### E0-A2-val — log de entrenamiento
 
 | Época | loss | val mDice (parches) |
@@ -98,9 +111,9 @@ Gates:
 | ID | Fecha | Config/cambio | Val mDice | Test mDice | MA test | Nota |
 |---|---|---|---:|---:|---:|---|
 | E0-A2-val | 2026-10-25 | A2 + val real | **0.3903** (ep.9) | **0.4089** | 0.2808 | corrige leakage; TTA flips |
-| S1.1 | — | TTA flips | — | — | — | — |
-| S1.2 | — | patch/stride | — | — | — | — |
-| S1.3 | — | thresholds | — | — | — | — |
+| S1.1 | 2026-10-25 | TTA flips | — | 0.4089 | 0.2808 | baseline honesto |
+| S1.2 | 2026-10-25 | patch/stride val | 0.4185 (256/128) | — | — | grid detenido por tiempo; 256/64 incompleto |
+| S1.3 | 2026-10-25 | thresholds val | **0.4529** | pendiente test | — | +0.034 vs 0.4185 en val |
 | E2-HRF | — | HR-FPN 384/512 | — | — | — | código listo |
 
 ## Reproducibilidad

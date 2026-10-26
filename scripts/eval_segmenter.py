@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -193,7 +194,7 @@ def summarize(results):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--checkpoint', required=True)
-    ap.add_argument('--split', default='test', choices=['train', 'test'])
+    ap.add_argument('--split', default='test', choices=['train', 'test', 'val'])
     ap.add_argument('--patch-size', type=int, default=256)
     ap.add_argument('--stride', type=int, default=128)
     ap.add_argument('--datasets', default=None,
