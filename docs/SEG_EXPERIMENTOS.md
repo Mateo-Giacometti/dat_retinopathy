@@ -111,7 +111,15 @@ con test**. El baseline honesto con val real es **0.4089**. Los resultados
 previos de segmentación que usaron test para early stopping deben citarse con
 esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 
-## E2 — HRDecoder / MA two-stage
+## E2 — HRDecoder — run en curso
+
+- Config: `configs/segmenter_hrfpn_384.yaml`.
+- Encoder EffNet-B2 + decoder HR-FPN, init desde `seg_abl_A2_val/best.pt`
+  (4 claves faltantes: la rama HR nueva).
+- Smoke 1 época: val mDice 0.3912 (vs 0.3903 del A2_val completo); señal
+  preliminar positiva, no concluyente.
+- Full 40 épocas, early stop 8; log `/tmp/seg_hrfpn384.log`.
+- Test se evaluará una vez al cerrar, con TTA + thresholds val.
 
 | ID | Experimento | Estado |
 |---|---|---|
@@ -131,7 +139,7 @@ Gates:
 | S1.1 | 2026-10-25 | TTA flips | — | 0.4089 | 0.2808 | baseline honesto |
 | S1.2 | 2026-10-25 | patch/stride val | 0.4185 (256/128) | — | — | grid detenido por tiempo; 256/64 incompleto |
 | S1.3 | 2026-10-25 | thresholds val | **0.4529** | **0.4255** | 0.2808 | +0.0166 vs 0.4089 test TTA |
-| E2-HRF | — | HR-FPN 384/512 | — | — | — | código listo |
+| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | smoke 0.3912 (1 ép.) | en curso | — | ~2.5 min/época |
 
 ## Reproducibilidad
 
