@@ -270,6 +270,11 @@ estos cortes (IDRiD test 0.083; DDR 0.133) y Deform-CAM no es un sustituto de
 segmentación. La consistencia no sirve como validación fuerte; se reporta como
 evidencia negativa y se prioriza la validación causal (X2).
 
+Con el segmentador final **HR-FPN 384** (`x3_consistency_hrfpn.json`) el Dice
+del segmentador sube levemente (IDRiD 0.092; DDR 0.152), pero la concordancia
+con Deform-CAM sigue baja (DDR dice_top10_pred 0.032, IDRiD 0.096). La
+conclusión no cambia.
+
 ## 5. X1 — Deform-CAM v2 (ablación negativa)
 
 ### 5.1 Ablación corregida

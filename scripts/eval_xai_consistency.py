@@ -62,6 +62,7 @@ def main():
         encoder=cfg['model']['encoder'],
         n_classes=cfg['model'].get('n_classes', 5),
         fpn_channels=cfg['model'].get('fpn_channels', 128),
+        decoder=cfg['model'].get('decoder', 'fpn'),
     ).to(args.device)
     model.load_state_dict(ckpt['model'])
     model.eval()
