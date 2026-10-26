@@ -139,6 +139,17 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 HR-FPN supera al baseline honesto por **+0.077** y al A2 histórico por +0.005,
 pero ahora con selección/umbrales en val. Es la primera mejora grande de la
 línea de segmentación.
+
+### Ensemble A2_val + HR-FPN (en curso)
+
+- Pesos modelo1 (A2): `[0.50, 0.60, 0.35, 0.50, 0.35]` (bg, MA, HE, EX, SE).
+- Threshold tuning en val con TTA:
+  - MA t=0.35 Dice 0.399
+  - HE t=0.45 Dice 0.514
+  - EX t=0.55 Dice 0.630
+  - SE t=0.50 Dice 0.547
+  - **media 0.523** (vs 0.479 HR-FPN y 0.453 A2)
+- Test TTA + thresholds en curso (`/tmp/eval_ensemble.log`).
 - Test se evaluará una vez al cerrar, con TTA + thresholds val.
 
 | ID | Experimento | Estado |
