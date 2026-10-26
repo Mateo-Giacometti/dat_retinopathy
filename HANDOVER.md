@@ -14,9 +14,10 @@
 | Rigor estadístico | bootstrap por paciente (2000 réplicas) | QWK IC95% 0.815 [0.787,0.841] / 0.900 [0.891,0.908] / 0.827 [0.803,0.848]; ΔAUC<10pp PASS 4/4 | `checkpoints/calibration/bootstrap_report.json` |
 | Deform-CAM (X0) | `checkpoints/dat_tiny_512/xai_v2/` | `density_cam` PG **0.432** / EPG **0.174** (IDRiD), PG 0.280 / EPG 0.103 (DDR); ROAD 0.119 / 0.207; IG PG 0.741/0.524 | `x0_report.json` |
 | Validez XAI | — | IDRiD accuracy **0.284** / QWK **−0.045** (domain shift); DDR 0.623 / 0.475; caveat central en `docs/XAI_EVALUACION.md` | `x0_report.json`, `x0_bis_report.json` |
+| XAI causal/consistencia | `checkpoints/dat_tiny_512/xai_v2/` | X2: borrar lesiones ΔP 0.286/0.078 vs random 0.009/0.001; X3: concordancia baja con segmentador | `x2_causal_report.json`, `x3_consistency_report.json` |
 | Deform-CAM v2 (X1) | `checkpoints/dat_tiny_512/xai_v2/` | A/B/C **no superan** a `density_cam`: gate 0/4 ambos datasets; se conserva `density_cam` | `x1_report.json`, `x1_gate.json` |
 | X0-bis | `checkpoints/dat_tiny_512/xai_v2/` | DDR primario para fidelidad a la decisión; IDRiD RD≥1 stress test; IDRiD correct (23) exploratorio | `x0_bis_report.json`, `x0_gt_report.json` |
-| Segmentación baseline honesto | `checkpoints/seg_abl_A2_val/best.pt` + TTA | mDice test **0.4089** (MA 0.281 / HE 0.353 / EX 0.527 / SE 0.476); el 0.4814 previo era test-selected | `eval_test_tta.json` |
+| Segmentación E1 | `checkpoints/seg_abl_A2_val/best.pt` + TTA + thresholds | mDice test **0.4255** (MA 0.281 / HE 0.371 / EX 0.526 / SE 0.524); baseline sin thresholds 0.4089; el 0.4814 previo era test-selected | `eval_test_tta_thr.json` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
 | Joint DAT dual-res (512+256) | `checkpoints/joint_real/best.pt` | QWK 0.8226; Dice full-image 0.05 → **ablación negativa** | `best.pt` (no usar como segmentador) |
@@ -78,7 +79,7 @@
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
 6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
-**Cerrado en esta sesión**: X0 (evaluación multi-métrica), X0-bis (validez/subconjuntos/oracle) y X1 (v2 A/B/C, gate negativo). `density_cam` se mantiene como método final; ver `docs/XAI_EVALUACION.md`.
+**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds) y X2/X3 (causal/consistencia). Segmentación final actual: A2_val + TTA + thresholds (0.4255 test). Ver `docs/XAI_EVALUACION.md` y `docs/SEG_EXPERIMENTOS.md`.
 
 ## 6. Comandos de verificación rápida
 

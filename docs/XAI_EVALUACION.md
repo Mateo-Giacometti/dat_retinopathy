@@ -12,6 +12,8 @@
 - [x] X0 — mapas + métricas + sanity + estabilidad
 - [x] X0-bis — validez, subsets, por grado, oracle y ranking
 - [x] X1 — A/B/C (gate **FAIL**; D/E/F no ejecutadas)
+- [x] X2 — perturbación causal de lesiones
+- [x] X3 — consistencia explicación–segmentación
 - [ ] Revisión humana
 
 ## 1. Setup
@@ -217,6 +219,57 @@ En `checkpoints/dat_tiny_512/xai_v2/figs/`:
 - `x0_bis_per_grade.png`
 - `x0_bis_oracle.png`
 
+### 4.6 X2 — Perturbación causal de lesiones
+
+Se borraron/inpaintaron lesiones GT y una región random del mismo tamaño, y se
+midió ΔP de la clase predicha y de P(referible). Reporte: `x2_causal_report.json`.
+
+| Dataset | Condición | n | ΔP predicha | ΔP referible | Grade flip |
+|---|---|---:|---:|---:|---:|
+| IDRiD | ALL | 81 | **+0.286** | +0.185 | 67.9% |
+| IDRiD | MA | 81 | +0.012 | +0.010 | 6.2% |
+| IDRiD | HE | 80 | +0.081 | +0.037 | 20.0% |
+| IDRiD | EX | 81 | +0.066 | +0.038 | 19.8% |
+| IDRiD | SE | 40 | +0.027 | +0.002 | 15.0% |
+| IDRiD | random | 81 | **+0.009** | +0.001 | 4.9% |
+| DDR | ALL | 225 | **+0.078** | +0.118 | 28.4% |
+| DDR | MA | 124 | +0.013 | +0.030 | 8.1% |
+| DDR | HE | 194 | +0.019 | +0.051 | 16.0% |
+| DDR | EX | 171 | +0.022 | +0.027 | 9.9% |
+| DDR | SE | 42 | +0.013 | +0.018 | 2.4% |
+| DDR | random | 225 | **+0.001** | +0.001 | 1.3% |
+
+Correlación entre energía Deform-CAM (ALL) y ΔP:
+
+| Dataset | Subset | n | Spearman | AUC (ΔP>0.05) |
+|---|---|---:|---:|---:|
+| IDRiD | all | 81 | 0.187 | 0.707 |
+| IDRiD | correct | 23 | **0.502** | **0.857** |
+| DDR | all | 225 | 0.185 | 0.634 |
+| DDR | correct | 139 | −0.024 | 0.562 |
+
+**Lectura**: el modelo **sí usa las lesiones**; borrarlas baja P mucho más que
+borrar una región random. La energía de Deform-CAM correlaciona positivamente
+en IDRiD (especialmente en correctos) y débilmente en DDR. Remover MA sola casi
+no cambia la decisión, consistente con su baja representación/energía.
+
+### 4.7 X3 — Consistencia explicación–segmentación
+
+Se corrió EffNet A2_val full-res y se comparó el top-10% de Deform-CAM con la
+máscara predicha y la GT. IDRiD se evaluó solo en las 27 imágenes de test
+(las 54 de train no están en `seg_fullres/idrid/test`). Reporte:
+`x3_consistency_report.json`.
+
+| Dataset | n | Dice top10 vs pred | Energy vs pred | Dice top10 vs GT | Energy vs GT | Dice seg vs GT |
+|---|---:|---:|---:|---:|---:|---:|
+| IDRiD | 27 | 0.109 | 0.081 | 0.194 | 0.175 | 0.083 |
+| DDR | 225 | 0.040 | 0.040 | 0.084 | 0.103 | 0.133 |
+
+**Lectura**: la concordancia es baja. El segmentador A2_val tiene Dice bajo en
+estos cortes (IDRiD test 0.083; DDR 0.133) y Deform-CAM no es un sustituto de
+segmentación. La consistencia no sirve como validación fuerte; se reporta como
+evidencia negativa y se prioriza la validación causal (X2).
+
 ## 5. X1 — Deform-CAM v2 (ablación negativa)
 
 ### 5.1 Ablación corregida
@@ -280,6 +333,10 @@ localiza. **Se conserva `density_cam`**; D/E/F no se ejecutan.
    la localización en RD≥1; sí obliga a usar DDR como benchmark primario de
    fidelidad a la decisión.
 5. MA sigue siendo la debilidad principal de Deform-CAM; X1 no la resolvió.
+6. X2 muestra que el modelo usa las lesiones (ΔP ALL >> random) y que la energía
+   de Deform-CAM correlaciona en IDRiD (ρ 0.50 en correctos), aunque no en DDR.
+7. X3 muestra baja concordancia con el segmentador; Deform-CAM no reemplaza una
+   máscara y el segmentador actual tiene Dice bajo en estos cortes.
 
 ## 7. Limitaciones y resultados negativos
 

@@ -60,7 +60,24 @@ Regla: tuning en val; test una vez con la mejor config.
 | **mDice** | — | **0.4185 → 0.4529** |
 
 El umbral por clase mejora HE/SE en val; MA no cambia porque su probabilidad
-ya está baja. Test con TTA + thresholds: pendiente.
+ya está baja.
+
+### S1.3 — Test con TTA + thresholds (una vez)
+
+| Lesión | Dice | IoU | AUPR |
+|---|---:|---:|---:|
+| MA | 0.2808 | 0.2223 | 0.1786 |
+| HE | 0.3713 | 0.2718 | 0.3606 |
+| EX | 0.5262 | 0.4141 | 0.5014 |
+| SE | 0.5235 | 0.5032 | 0.1139 |
+| **mean** | **0.4255** | 0.3529 | 0.2886 |
+
+Ganancia vs baseline TTA: **+0.0166** (HE +0.019, SE +0.048; MA/EX igual).
+Es la primera mejora honesta de segmentación; aún por debajo del 0.4814
+histórico (que era test-selected).
+
+Config adoptada: A2_val + TTA flips + thresholds val
+(`checkpoints/seg_abl_A2_val/eval_test_tta_thr.json`).
 
 ### E0-A2-val — log de entrenamiento
 
@@ -113,7 +130,7 @@ Gates:
 | E0-A2-val | 2026-10-25 | A2 + val real | **0.3903** (ep.9) | **0.4089** | 0.2808 | corrige leakage; TTA flips |
 | S1.1 | 2026-10-25 | TTA flips | — | 0.4089 | 0.2808 | baseline honesto |
 | S1.2 | 2026-10-25 | patch/stride val | 0.4185 (256/128) | — | — | grid detenido por tiempo; 256/64 incompleto |
-| S1.3 | 2026-10-25 | thresholds val | **0.4529** | pendiente test | — | +0.034 vs 0.4185 en val |
+| S1.3 | 2026-10-25 | thresholds val | **0.4529** | **0.4255** | 0.2808 | +0.0166 vs 0.4089 test TTA |
 | E2-HRF | — | HR-FPN 384/512 | — | — | — | código listo |
 
 ## Reproducibilidad

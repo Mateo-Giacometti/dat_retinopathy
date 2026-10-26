@@ -104,6 +104,18 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
 - **DAT-Tiny (HPO #11)**: IDRiD test mDice 0.302 — EfficientNet > DAT también en test
 - **HPO-DAT val**: 0.3788 → test 0.302 (gap val→test mayor que EffNet, peor generalización)
 
+### E0/E1 — Protocolo honesto y quick wins (2026-10-25)
+
+- Se corrigió el leakage: `train_segmenter.py` usaba test como val.
+- Split val real: 581 train / 102 val de A2 (`ddr+idrid+tjdr_uwf`).
+- A2_val test TTA: **mDice 0.4089** (MA 0.281 / HE 0.353 / EX 0.527 / SE 0.476).
+  El 0.4814 histórico era test-selected y queda superseded.
+- Threshold tuning por clase en val: val 0.4185→**0.4529**; test TTA
+  0.4089→**0.4255** (HE 0.371, SE 0.524; MA/EX igual).
+- Grid patch/stride en val: 256/128 = 0.4185; 256/64 se detuvo por runtime.
+- Checkpoint: `checkpoints/seg_abl_A2_val/best.pt`.
+- Detalle: `docs/SEG_EXPERIMENTOS.md`.
+
 ---
 
 ## Explicabilidad — Deform-CAM
@@ -172,6 +184,15 @@ Reporte: `x0_bis_report.json`; oracle: `x0_gt_report.json`.
   target=GT; en RD≥1 la caída no es significativa (PG −0.071 IC [−0.143,0.000]).
 - Decisión: **DDR primario para fidelidad a la decisión**; **IDRiD RD≥1 primario
   para localización/stress test**; IDRiD correct solo exploratorio.
+
+### X2/X3 — Validación causal y consistencia (2026-10-25)
+
+| ID | Experimento | Resultado | Conclusión |
+|---|---|---|---|
+| X2 | Inpaint lesiones GT vs random | IDRiD ΔP ALL +0.286 vs random +0.009 (flip 67.9% vs 4.9%); DDR +0.078 vs +0.001 | El modelo usa lesiones; Deform-CAM correlaciona en IDRiD (ρ 0.50 en correctos) |
+| X3 | Deform-CAM vs EffNet A2_val | IDRiD test top10-vs-GT Dice 0.194; DDR 0.084; seg Dice GT 0.083/0.133 | Concordancia baja; Deform-CAM no reemplaza segmentación |
+
+Reportes: `x2_causal_report.json`, `x3_consistency_report.json`.
 
 ### X1 — Deform-CAM v2 (ablación negativa, 2026-10-22)
 
