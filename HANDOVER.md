@@ -79,7 +79,7 @@
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
 6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
-**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds) y X2/X3 (causal/consistencia). Segmentación final actual: A2_val + TTA + thresholds (0.4255 test). Ver `docs/XAI_EVALUACION.md` y `docs/SEG_EXPERIMENTOS.md`.
+**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds) y X2/X3 (causal/consistencia). Segmentación final actual: A2_val + TTA + thresholds (**0.4255 test**). **E2 HR-FPN 384 en curso** (`/tmp/seg_hrfpn384.log`). Ver `docs/XAI_EVALUACION.md` y `docs/SEG_EXPERIMENTOS.md`.
 
 ## 6. Comandos de verificación rápida
 

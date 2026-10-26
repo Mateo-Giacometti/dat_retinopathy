@@ -116,9 +116,9 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 - Config: `configs/segmenter_hrfpn_384.yaml`.
 - Encoder EffNet-B2 + decoder HR-FPN, init desde `seg_abl_A2_val/best.pt`
   (4 claves faltantes: la rama HR nueva).
-- Smoke 1 época: val mDice 0.3912 (vs 0.3903 del A2_val completo); señal
-  preliminar positiva, no concluyente.
+- Smoke 1 época: val mDice 0.3912 (vs 0.3903 del A2_val completo).
 - Full 40 épocas, early stop 8; log `/tmp/seg_hrfpn384.log`.
+- Épocas: 1 = 0.3967; 2 = 0.3952 (aún temprano).
 - Test se evaluará una vez al cerrar, con TTA + thresholds val.
 
 | ID | Experimento | Estado |
