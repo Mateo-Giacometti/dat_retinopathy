@@ -18,6 +18,7 @@
 | Deform-CAM v2 (X1) | `checkpoints/dat_tiny_512/xai_v2/` | A/B/C **no superan** a `density_cam`: gate 0/4 ambos datasets; se conserva `density_cam` | `x1_report.json`, `x1_gate.json` |
 | X0-bis | `checkpoints/dat_tiny_512/xai_v2/` | DDR primario para fidelidad a la decisión; IDRiD RD≥1 stress test; IDRiD correct (23) exploratorio | `x0_bis_report.json`, `x0_gt_report.json` |
 | Segmentación final | `checkpoints/seg_hrfpn_512/best.pt` + TTA + thresholds | mDice test **0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784); 384 daba 0.4862; baseline honesto A2_val 0.4255 | `checkpoints/seg_hrfpn_512/eval_test_tta_thr.json` |
+| IDRiD fine-tune (domain adaptation) | `checkpoints/idrid_ft/full/fold{0..4}.pt` | QWK test 0.7567→**0.8665**; acc 0.689→0.738; AUC 0.8907→0.9203; ECE cal 0.061 | `docs/IDRID_FINETUNE.md` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
 | Joint DAT dual-res (512+256) | `checkpoints/joint_real/best.pt` | QWK 0.8226; Dice full-image 0.05 → **ablación negativa** | `best.pt` (no usar como segmentador) |
@@ -79,7 +80,7 @@
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
 6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
-**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds), X2/X3 (causal/consistencia), E2 HR-FPN 384/512 y E3 MA two-stage (negativo). Segmentación final: **HR-FPN 512 + TTA + thresholds, test 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784); HR-FPN 384 0.4862; A2_val 0.4255; histórico test-selected 0.4814. Ensemble A2+HR-FPN val 0.523 pero test 0.4812: rechazado. Normalización de color Reinhard mejora IDRiD pero destruye DDR: no adoptada. E3 MA two-stage: candidatos 1e-7 recall 0.90, classifier AP 0.795 y refiner posD 0.530, pero val MA 0.500–0.512 < base 0.507; no se evaluó test. Ver `docs/E3_MA_TWO_STAGE.md`, `docs/XAI_EVALUACION.md`, `docs/SEG_EXPERIMENTOS.md`.
+**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds), X2/X3 (causal/consistencia), E2 HR-FPN 384/512, E3 MA two-stage (negativo) e IDRiD fine-tune (positivo como domain adaptation: QWK test 0.7567→0.8665, ECE cal 0.061; no reemplaza el modelo final). Segmentación final: **HR-FPN 512 + TTA + thresholds, test 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784); HR-FPN 384 0.4862; A2_val 0.4255; histórico test-selected 0.4814. Ensemble A2+HR-FPN val 0.523 pero test 0.4812: rechazado. Normalización de color Reinhard mejora IDRiD pero destruye DDR: no adoptada. E3 MA two-stage: candidatos 1e-7 recall 0.90, classifier AP 0.795 y refiner posD 0.530, pero val MA 0.500–0.512 < base 0.507; no se evaluó test. Ver `docs/IDRID_FINETUNE.md`, `docs/E3_MA_TWO_STAGE.md`, `docs/XAI_EVALUACION.md`, `docs/SEG_EXPERIMENTOS.md`.
 
 ## 6. Comandos de verificación rápida
 

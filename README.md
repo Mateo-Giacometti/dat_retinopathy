@@ -20,6 +20,7 @@ El sistema final usa dos modelos especializados (DAT para grado + Deform-CAM, Ef
 - [x] **Fase 2 — Explicabilidad**: Deform-CAM `density_cam`, Pointing Game **0.432** (0.491 en RD≥1) vs Grad-CAM++ 0.198; IG 0.741.
 - [x] **Fase 3 — Segmentación**: parches 256²; **HR-FPN 512 + TTA + thresholds = mDice test 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784). Baseline honesto A2_val 0.4255; el 0.4814 histórico usó test para early stopping y quedó superseded. Ablación A1-A8 y O1-O5 documentadas.
 - [x] **Calibración clínica**: Dirichlet final, ECE 0.020/0.044/0.040, QWK 0.815/0.900/0.827; umbral Bayes k=10, derivación por entropía y recalibración few-shot por centro.
+- [x] **Domain adaptation IDRiD** (experimento): fine-tune 5-fold, QWK test 0.7567→**0.8665**, ECE calibrado 0.061; no reemplaza el modelo final EyePACS. Detalle: `docs/IDRID_FINETUNE.md`.
 - [ ] **Fase 4** — ONNX + eficiencia (pendiente).
 - [ ] **Fase 5** — Streamlit demo (pendiente).
 

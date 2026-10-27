@@ -97,6 +97,10 @@ def main():
     print(f'Spec por clase:  {np.round(metrics["specificity_per_class"], 4).tolist()}')
     print(f'ECE (15 bins):   {metrics.get("ece", float("nan")):.4f}  |  Brier: {metrics.get("brier", float("nan")):.4f}')
 
+    out_dir = args.out or os.path.dirname(args.checkpoint)
+    os.makedirs(out_dir, exist_ok=True)
+    tag = os.path.splitext(os.path.basename(args.csv))[0]
+
     # diagrama de confiabilidad (reliability diagram)
     try:
         from src.xai.calibration import plot_reliability
@@ -121,9 +125,6 @@ def main():
     fig.colorbar(im)
     fig.tight_layout()
 
-    out_dir = args.out or os.path.dirname(args.checkpoint)
-    os.makedirs(out_dir, exist_ok=True)
-    tag = os.path.splitext(os.path.basename(args.csv))[0]
     fig.savefig(os.path.join(out_dir, f'confusion_{tag}.png'), dpi=150)
 
     import json

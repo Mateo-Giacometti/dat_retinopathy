@@ -265,6 +265,24 @@ test. Se conserva `seg_hrfpn_512` (test 0.5059). Detalle:
 `ma_refiner_val.json`; checkpoints `ma_classifier_best.pt`,
 `ma_refiner_best.pt`.
 
+### IDRiD fine-tune — domain adaptation (2026-10-27, positivo)
+
+Split oficial 413 train / 103 test; 5-fold CV sobre train; test una vez.
+
+| Estrategia | QWK CV medio | AUC CV | Test QWK | Test acc | ECE cal |
+|---|---:|---:|---:|---:|---:|
+| Zero-shot calibrado | — | 0.8904 | 0.7567 | 0.6893 | 0.113 |
+| LP (head) | 0.8874 | 0.9303 | no ejecutado | — | — |
+| PART (última etapa) | 0.8904 | 0.9299 | no ejecutado | — | — |
+| **FULL ensemble** | **0.9095** | **0.9377** | **0.8665** | **0.7379** | **0.061** |
+
+Ganancia pareada FULL vs zero-shot: **ΔQWK +0.1118**, IC95% [0.0094, 0.2276],
+P(mejora)=0.984. Clase 1 test n=5: sensibilidad 0.20, no concluyente.
+
+El fine-tune se reporta como **domain adaptation IDRiD**, no como reemplazo del
+modelo final EyePACS. XAI no se reentrenó por el solapamiento con el benchmark
+de 81 imágenes. Detalle y artefactos: `docs/IDRID_FINETUNE.md`.
+
 ---
 
 ## Análisis HPO-Seg DAT — ¿Conviene ejecutarlo?
