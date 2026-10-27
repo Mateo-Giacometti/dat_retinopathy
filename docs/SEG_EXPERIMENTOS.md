@@ -123,8 +123,8 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
   EX 0.70 (0.509), SE 0.60 (0.550) → media **0.4791** vs 0.4529 de A2_val.
 - Test TTA + thresholds: **mDice 0.4862** (MA 0.311 / HE 0.433 / EX 0.529 /
   SE 0.672); IoU 0.408, AUPR 0.320.
-- Variante **HR-FPN 512** en curso (smoke 1 época: val 0.3904; log
-  `/tmp/seg_hrfpn512.log`).
+- Variante **HR-FPN 512**: entrenada 22/40, early stop; mejor val **0.4183**
+  (vs 0.4006 de 384). Threshold tuning/test TTA en curso.
 
 ### Decisión E2
 
