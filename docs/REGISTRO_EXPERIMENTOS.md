@@ -118,6 +118,9 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
   histórico (test-selected).
 - Ensemble A2_val+HR-FPN (pesos por clase, threshold tuning val): val 0.523
   pero test 0.4812 < 0.4862; **rechazado**.
+- **HR-FPN 512 + TTA + thresholds: test mDice 0.5059** (MA 0.336 / HE 0.354
+  / EX 0.551 / SE 0.784). **Nuevo final**; supera 384 (0.4862) y baseline honesto
+  (0.4255).
 - Checkpoints: `seg_abl_A2_val/best.pt`, `seg_hrfpn_384/best.pt`.
 - Detalle: `docs/SEG_EXPERIMENTOS.md`.
 

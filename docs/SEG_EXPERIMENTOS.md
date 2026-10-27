@@ -124,10 +124,27 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 - Test TTA + thresholds: **mDice 0.4862** (MA 0.311 / HE 0.433 / EX 0.529 /
   SE 0.672); IoU 0.408, AUPR 0.320.
 - Variante **HR-FPN 512**: entrenada 22/40, early stop; mejor val **0.4183**
-  (vs 0.4006 de 384).
+  (vs 0.4006 de 384). **Final adoptado**.
 - Threshold tuning val 512/128 con TTA: MA 0.05 (0.391), HE 0.80 (0.361),
   EX 0.55 (0.582), SE 0.30 (0.642) → media **0.494** vs 0.479 de 384.
-- Test TTA + thresholds en curso (`/tmp/eval_hrfpn512_test.log`).
+- Test TTA + thresholds: **mDice 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 /
+  SE 0.784); IoU 0.438, AUPR 0.314.
+
+### Decisión E2 final
+
+**Se adopta HR-FPN 512 + TTA + thresholds como segmentador final**:
+`checkpoints/seg_hrfpn_512/best.pt` + `thresholds_val_p512_s128.json`.
+
+| Sistema | mDice test |
+|---|---:|
+| A2_val TTA (baseline honesto) | 0.4089 |
+| A2_val TTA + thresholds | 0.4255 |
+| HR-FPN 384 + TTA + thresholds | 0.4862 |
+| **HR-FPN 512 + TTA + thresholds** | **0.5059** |
+| A2 histórico (test-selected) | 0.4814 |
+
+HR-FPN 512 supera al baseline honesto por **+0.097** y al 384 por +0.020.
+MA sube a 0.336 y SE a 0.784; HE baja vs 384, pero el mDice global es mejor.
 
 ### Decisión E2
 

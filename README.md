@@ -18,7 +18,7 @@ El sistema final usa dos modelos especializados (DAT para grado + Deform-CAM, Ef
 
 - [x] **Fase 1 — Clasificación**: DAT-Tiny @512, QWK **0.824** (EyePACS val), 0.884 (APTOS), 0.824 (Messidor-2).
 - [x] **Fase 2 — Explicabilidad**: Deform-CAM `density_cam`, Pointing Game **0.432** (0.491 en RD≥1) vs Grad-CAM++ 0.198; IG 0.741.
-- [x] **Fase 3 — Segmentación**: parches 256²; **HR-FPN 384 + TTA + thresholds = mDice test 0.4862** (MA 0.311 / HE 0.433 / EX 0.529 / SE 0.672). Baseline honesto A2_val 0.4255; el 0.4814 histórico usó test para early stopping y quedó superseded. Ablación A1-A8 y O1-O5 documentadas.
+- [x] **Fase 3 — Segmentación**: parches 256²; **HR-FPN 512 + TTA + thresholds = mDice test 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784). Baseline honesto A2_val 0.4255; el 0.4814 histórico usó test para early stopping y quedó superseded. Ablación A1-A8 y O1-O5 documentadas.
 - [x] **Calibración clínica**: Dirichlet final, ECE 0.020/0.044/0.040, QWK 0.815/0.900/0.827; umbral Bayes k=10, derivación por entropía y recalibración few-shot por centro.
 - [ ] **Fase 4** — ONNX + eficiencia (pendiente).
 - [ ] **Fase 5** — Streamlit demo (pendiente).
@@ -111,5 +111,5 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 - **Resolución**: la atención local exige feature maps divisibles por `window_size` (512→8, 384→12, 256→8). Las tablas de positional bias se interpolan al cargar los pesos (`load_pretrained`) y en dual-res se interpolan on-the-fly.
 - **VRAM (RTX 4060 8 GB)**: DAT-Tiny @512 batch 4 + grad_accum 8 con AMP bf16 → ~4.5 GB.
 - **Calibración**: Dirichlet ajustado en EyePACS val; `evaluate.py` lo aplica automáticamente si el checkpoint trae `dirichlet_coef_`. Temperature scaling se conserva como baseline.
-- **TTA/thresholds**: `eval_segmenter.py --tta` promedia flips H/V/HV; `tune_seg_thresholds.py` ajusta umbrales por clase en val. A2_val+thresholds 0.4255; HR-FPN 384 + TTA + thresholds **0.4862**.
+- **TTA/thresholds**: `eval_segmenter.py --tta` promedia flips H/V/HV; `tune_seg_thresholds.py` ajusta umbrales por clase en val. A2_val+thresholds 0.4255; HR-FPN 512 + TTA + thresholds **0.5059**.
 - **Limitación principal**: MA (3-8 px) es el cuello de la segmentación; más datos sin coherencia de anotación degradan (ver ablación A3-A8).

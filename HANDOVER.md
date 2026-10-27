@@ -17,7 +17,7 @@
 | XAI causal/consistencia | `checkpoints/dat_tiny_512/xai_v2/` | X2: borrar lesiones ΔP 0.286/0.078 vs random 0.009/0.001; X3: concordancia baja con segmentador | `x2_causal_report.json`, `x3_consistency_report.json` |
 | Deform-CAM v2 (X1) | `checkpoints/dat_tiny_512/xai_v2/` | A/B/C **no superan** a `density_cam`: gate 0/4 ambos datasets; se conserva `density_cam` | `x1_report.json`, `x1_gate.json` |
 | X0-bis | `checkpoints/dat_tiny_512/xai_v2/` | DDR primario para fidelidad a la decisión; IDRiD RD≥1 stress test; IDRiD correct (23) exploratorio | `x0_bis_report.json`, `x0_gt_report.json` |
-| Segmentación final | `checkpoints/seg_hrfpn_384/best.pt` + TTA + thresholds | mDice test **0.4862** (MA 0.311 / HE 0.433 / EX 0.529 / SE 0.672); E1 A2_val 0.4255; el 0.4814 previo era test-selected | `checkpoints/seg_hrfpn_384/eval_test_tta_thr.json` |
+| Segmentación final | `checkpoints/seg_hrfpn_512/best.pt` + TTA + thresholds | mDice test **0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784); 384 daba 0.4862; baseline honesto A2_val 0.4255 | `checkpoints/seg_hrfpn_512/eval_test_tta_thr.json` |
 | Segmentador DAT (ablación) | `checkpoints/seg_dat_patch/best.pt` | mDice test 0.348; HPO DAT 0.3788 val | `eval_test.json` |
 | Multi-tarea pseudo-máscaras | `checkpoints/dat_tiny_multitask/best.pt` | QWK 0.817; Dice 0.127 | `metrics.json` |
 | Joint DAT dual-res (512+256) | `checkpoints/joint_real/best.pt` | QWK 0.8226; Dice full-image 0.05 → **ablación negativa** | `best.pt` (no usar como segmentador) |
