@@ -124,7 +124,10 @@ esta aclaración. El test se evalúa una sola vez al cerrar E1/E2.
 - Test TTA + thresholds: **mDice 0.4862** (MA 0.311 / HE 0.433 / EX 0.529 /
   SE 0.672); IoU 0.408, AUPR 0.320.
 - Variante **HR-FPN 512**: entrenada 22/40, early stop; mejor val **0.4183**
-  (vs 0.4006 de 384). Threshold tuning/test TTA en curso.
+  (vs 0.4006 de 384).
+- Threshold tuning val 512/128 con TTA: MA 0.05 (0.391), HE 0.80 (0.361),
+  EX 0.55 (0.582), SE 0.30 (0.642) → media **0.494** vs 0.479 de 384.
+- Test TTA + thresholds en curso (`/tmp/eval_hrfpn512_test.log`).
 
 ### Decisión E2
 
