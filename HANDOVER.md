@@ -79,7 +79,7 @@
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
 6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
-**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds) y X2/X3 (causal/consistencia). Segmentación final actual: A2_val + TTA + thresholds (**0.4255 test**). **E2 HR-FPN 384 adoptado**: test TTA + thresholds **0.4862** (mejor que A2_val 0.4255 y que el 0.4814 histórico test-selected). X3 con HR-FPN completado: concordancia sigue baja (DDR top10-pred 0.032; IDRiD 0.096); segmenter Dice 0.152/0.092. Ensemble A2+HR-FPN val 0.523 pero test 0.4812 < HR-FPN 0.4862: rechazado. Normalización de color C2: Reinhard mejora IDRiD (QWK −0.064→+0.054) pero destruye DDR (0.475→0.170): no adoptada. Ver `docs/XAI_EVALUACION.md` y `docs/SEG_EXPERIMENTOS.md`.
+**Cerrado en esta sesión**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds), X2/X3 (causal/consistencia), E2 HR-FPN 384/512 y E3 MA two-stage (negativo). Segmentación final: **HR-FPN 512 + TTA + thresholds, test 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784); HR-FPN 384 0.4862; A2_val 0.4255; histórico test-selected 0.4814. Ensemble A2+HR-FPN val 0.523 pero test 0.4812: rechazado. Normalización de color Reinhard mejora IDRiD pero destruye DDR: no adoptada. E3 MA two-stage: candidatos 1e-7 recall 0.90, classifier AP 0.795 y refiner posD 0.530, pero val MA 0.500–0.512 < base 0.507; no se evaluó test. Ver `docs/E3_MA_TWO_STAGE.md`, `docs/XAI_EVALUACION.md`, `docs/SEG_EXPERIMENTOS.md`.
 
 ## 6. Comandos de verificación rápida
 
@@ -97,14 +97,14 @@ python scripts/referral_analysis.py --out checkpoints/calibration
 python scripts/bootstrap_ci.py --out checkpoints/calibration
 
 # Segmentación final (test fijo DDR 225 + IDRiD 27, con TTA)
-python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2/best.pt --split test --tta
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_hrfpn_512/best.pt --split test --tta --patch-size 512 --stride 128
 
 # Validación externa de segmentación (maples/diaretdb1/tjdr/tjdr_uwf)
-python scripts/eval_segmenter.py --checkpoint checkpoints/seg_abl_A2/best.pt --split test \
-  --datasets maples,diaretdb1,tjdr,tjdr_uwf --tta --out checkpoints/seg_abl_A2/eval_external_tta.json
+python scripts/eval_segmenter.py --checkpoint checkpoints/seg_hrfpn_512/best.pt --split test \
+  --patch-size 512 --stride 128 --datasets maples,diaretdb1,tjdr,tjdr_uwf --tta --out checkpoints/seg_hrfpn_512/eval_external_tta.json
 
-# Reentrenar el segmentador final (~3-4 h)
-python scripts/train_segmenter.py --config configs/segmenter_abl_A2.yaml
+# Reentrenar el segmentador final (~4-5 h)
+python scripts/train_segmenter.py --config configs/segmenter_hrfpn_512.yaml
 
 # Deform-CAM
 python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \

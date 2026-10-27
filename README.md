@@ -112,4 +112,4 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 - **VRAM (RTX 4060 8 GB)**: DAT-Tiny @512 batch 4 + grad_accum 8 con AMP bf16 → ~4.5 GB.
 - **Calibración**: Dirichlet ajustado en EyePACS val; `evaluate.py` lo aplica automáticamente si el checkpoint trae `dirichlet_coef_`. Temperature scaling se conserva como baseline.
 - **TTA/thresholds**: `eval_segmenter.py --tta` promedia flips H/V/HV; `tune_seg_thresholds.py` ajusta umbrales por clase en val. A2_val+thresholds 0.4255; HR-FPN 512 + TTA + thresholds **0.5059**.
-- **Limitación principal**: MA (3-8 px) es el cuello de la segmentación; más datos sin coherencia de anotación degradan (ver ablación A3-A8).
+- **Limitación principal**: MA (3-8 px) es el cuello de la segmentación; más datos sin coherencia de anotación degradan (ver ablación A3-A8). E3 (two-stage de candidatos MA con classifier/refiner) quedó negativo: no superó el base en val y no se llevó a test; ver `docs/E3_MA_TWO_STAGE.md`.

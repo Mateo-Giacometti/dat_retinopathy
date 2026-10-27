@@ -173,15 +173,31 @@ línea de segmentación.
   - **media 0.523** (vs 0.479 HR-FPN y 0.453 A2)
 - Test TTA + thresholds: **mDice 0.4812** (MA 0.301 / HE 0.453 / EX 0.550 /
   SE 0.621), **por debajo de HR-FPN solo (0.4862)**.
-- **Ensemble rechazado**: mejora en val (0.523) pero no en test. Se conserva
-  HR-FPN 384 + thresholds como final.
-- Test se evaluará una vez al cerrar, con TTA + thresholds val.
+- **Ensemble rechazado**: mejora en val (0.523) pero no en test.
+
+### HR-FPN 512 (final)
+
+| Sistema | Val mDice | Test mDice | MA test |
+|---|---:|---:|---:|
+| HR-FPN 384 + TTA + thr | 0.4006 | 0.4862 | 0.311 |
+| **HR-FPN 512 + TTA + thr** | **0.4183** | **0.5059** | **0.336** |
+| Ensemble A2+HR-FPN | 0.523 | 0.4812 | 0.301 |
+
+Thresholds val 512: MA 0.05 / HE 0.80 / EX 0.55 / SE 0.30 (media 0.494).
+**Se adopta HR-FPN 512.**
+
+### E3 — MA two-stage (negativo)
+
+Candidatos 1e-7 con recall 0.90; clasificador AP 0.795; refiner posD 0.530.
+Val MA: base 0.5073; aditivo 0.5001; gate puro 0.5122; refiner 0.5001.
+Gate S3 (MA +0.03, global no baja) **FAIL**; no se evalúa test. Detalle:
+`docs/E3_MA_TWO_STAGE.md`.
 
 | ID | Experimento | Estado |
 |---|---|---|
-| S2a | HR-FPN con supervisión alta resolución | pendiente |
+| S2a | HR-FPN con supervisión alta resolución | hecho (512) |
 | S2b | HRDecoder HRL/HFF | pendiente |
-| S3 | MA two-stage (candidatos + refiner) | pendiente |
+| S3 | MA two-stage (candidatos + refiner) | hecho (negativo) |
 
 Gates:
 - S2: mDice test ≥ max(0.50, E1 best) y MA ≥ 0.33.
@@ -195,7 +211,9 @@ Gates:
 | S1.1 | 2026-10-25 | TTA flips | — | 0.4089 | 0.2808 | baseline honesto |
 | S1.2 | 2026-10-25 | patch/stride val | 0.4185 (256/128) | — | — | grid detenido por tiempo; 256/64 incompleto |
 | S1.3 | 2026-10-25 | thresholds val | **0.4529** | **0.4255** | 0.2808 | +0.0166 vs 0.4089 test TTA |
-| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | **0.4006** (ep.8) | **0.4862** | 0.3111 | **mejor final**; TTA+thresholds |
+| E2-HRF-384 | 2026-10-25 | HR-FPN 384, init A2_val | **0.4006** (ep.8) | **0.4862** | 0.3111 | TTA+thresholds |
+| E2-HRF-512 | 2026-10-27 | HR-FPN 512, init A2_val | **0.4183** | **0.5059** | 0.3356 | **final**; TTA+thresholds |
+| E3-MA-2stage | 2026-10-27 | candidatos + classifier/refiner | 0.5001–0.5122 | no ejecutado | — | **negativo**; ver docs/E3 |
 
 ## Reproducibilidad
 

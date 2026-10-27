@@ -250,6 +250,21 @@ Conclusión: el CAM clase-discriminativo es esencial; reemplazar densidad por
 gradiente concentra la masa (sube PG, baja EPG/insertion) y el offset solo no
 localiza. Se conserva `density_cam`.
 
+### E3 — MA two-stage (2026-10-27, negativo)
+
+| Etapa | Resultado val | Test | Decisión |
+|---|---|---:|---|
+| Base HR-FPN 512, MA thr 0.1 | **0.5073** | — | referencia |
+| E3.0 candidatos 1e-7 | recall 0.900 micro / 0.941 img; 283 cand/img | — | gate aprobado con reserva |
+| E3.1 classifier (AP 0.795) | 0.5001 aditivo; 0.5081 clf 0.95; 0.5122 gate puro | no ejecutado | **FAIL** |
+| E3.2 refiner (posD 0.530) | 0.5001 | no ejecutado | **FAIL** |
+
+El two-stage no supera el base y no se evalúa test para evitar selección por
+test. Se conserva `seg_hrfpn_512` (test 0.5059). Detalle:
+`docs/E3_MA_TWO_STAGE.md`; reportes `ma_twostage_val*.json`,
+`ma_refiner_val.json`; checkpoints `ma_classifier_best.pt`,
+`ma_refiner_best.pt`.
+
 ---
 
 ## Análisis HPO-Seg DAT — ¿Conviene ejecutarlo?
