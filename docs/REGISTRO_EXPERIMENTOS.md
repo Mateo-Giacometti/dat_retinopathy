@@ -190,6 +190,25 @@ Reporte: `x0_bis_report.json`; oracle: `x0_gt_report.json`.
 - Decisión: **DDR primario para fidelidad a la decisión**; **IDRiD RD≥1 primario
   para localización/stress test**; IDRiD correct solo exploratorio.
 
+### C2 — Normalización de color cross-dataset (2026-10-26)
+
+Se probó normalización Reinhard (LAB a estadísticas de EyePACS) y mapeo de
+cuantiles por canal en IDRiD y DDR, sin reentrenar.
+
+| Dataset | Método | QWK | AUC macro | ECE |
+|---|---|---:|---:|---:|
+| IDRiD | none | −0.064 | 0.528 | 0.346 |
+| IDRiD | Reinhard | **+0.054** | 0.482 | 0.417 |
+| IDRiD | hist | −0.073 | 0.498 | 0.341 |
+| DDR | none | **0.475** | 0.880 | 0.107 |
+| DDR | Reinhard | 0.170 | 0.723 | 0.434 |
+| DDR | hist | 0.337 | 0.844 | 0.107 |
+
+**Conclusión**: Reinhard mejora levemente IDRiD (QWK −0.064→+0.054) pero
+destruye DDR (0.475→0.170); hist también degrada DDR. No se adopta. El domain
+shift no se explica solo por color; probablemente pesan distribución de grados
+y criterios de anotación. Reporte: `color_norm_idrid_ddr.json`.
+
 ### X2/X3 — Validación causal y consistencia (2026-10-25)
 
 | ID | Experimento | Resultado | Conclusión |
