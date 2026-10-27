@@ -149,7 +149,10 @@ línea de segmentación.
   - EX t=0.55 Dice 0.630
   - SE t=0.50 Dice 0.547
   - **media 0.523** (vs 0.479 HR-FPN y 0.453 A2)
-- Test TTA + thresholds en curso (`/tmp/eval_ensemble.log`).
+- Test TTA + thresholds: **mDice 0.4812** (MA 0.301 / HE 0.453 / EX 0.550 /
+  SE 0.621), **por debajo de HR-FPN solo (0.4862)**.
+- **Ensemble rechazado**: mejora en val (0.523) pero no en test. Se conserva
+  HR-FPN 384 + thresholds como final.
 - Test se evaluará una vez al cerrar, con TTA + thresholds val.
 
 | ID | Experimento | Estado |

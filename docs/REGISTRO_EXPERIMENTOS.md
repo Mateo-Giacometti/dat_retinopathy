@@ -116,6 +116,8 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
 - **E2 HR-FPN 384 + TTA + thresholds: test mDice 0.4862** (MA 0.311 / HE 0.433
   / EX 0.529 / SE 0.672). Mejor final; supera A2_val 0.4255 y el 0.4814
   histórico (test-selected).
+- Ensemble A2_val+HR-FPN (pesos por clase, threshold tuning val): val 0.523
+  pero test 0.4812 < 0.4862; **rechazado**.
 - Checkpoints: `seg_abl_A2_val/best.pt`, `seg_hrfpn_384/best.pt`.
 - Detalle: `docs/SEG_EXPERIMENTOS.md`.
 
