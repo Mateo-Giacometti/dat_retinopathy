@@ -122,7 +122,8 @@ def dice_iou_aupr(pred, gt, prob=None):
 
 
 def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False,
-                  thresholds=None, scales=None):
+                  thresholds=None, scales=None, model2=None, patch_size2=384,
+                  stride2=128, weights=None):
     """Evalua sliding-window sobre datasets dados. Devuelve dict de promedios."""
     results = {n: {'dice': [], 'iou': [], 'aupr': []} for n in NAMES[1:]}
     results['mean'] = {'dice': [], 'iou': [], 'aupr': []}
@@ -142,6 +143,20 @@ def evaluate_sets(model, datasets, split, patch_size, stride, device, tta=False,
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             probs = sliding_window_predict_scales(model, img, patch_size, stride,
                                                   device, tta=tta, scales=scales)
+            if model2 is not None:
+                probs2 = sliding_window_predict_scales(
+                    model2, img, patch_size2, stride2, device, tta=tta,
+                    scales=scales)
+                if probs2.shape != probs.shape:
+                    probs2 = np.stack([
+                        cv2.resize(probs2[c], (probs.shape[2], probs.shape[1]),
+                                   interpolation=cv2.INTER_LINEAR)
+                        for c in range(probs2.shape[0])
+                    ])
+                w = np.asarray(weights if weights is not None
+                               else [0.5] * 5, dtype=np.float32)[:, None, None]
+                probs = w * probs + (1.0 - w) * probs2
+                probs = probs / np.maximum(probs.sum(0, keepdims=True), 1e-8)
             pred = probs.argmax(0)  # [H,W] 0..4
             if thresholds is not None:
                 thr = np.array([0.0] + [thresholds[k] for k in NAMES[1:]],
@@ -206,6 +221,12 @@ def main():
                     help='JSON con thresholds por clase (tune_seg_thresholds.py)')
     ap.add_argument('--tta-scales', default=None,
                     help='escalas separadas por coma, ej. 0.75,1.0,1.25')
+    ap.add_argument('--checkpoint2', default=None,
+                    help='segundo checkpoint para ensemble')
+    ap.add_argument('--patch-size2', type=int, default=384)
+    ap.add_argument('--stride2', type=int, default=128)
+    ap.add_argument('--weights', default='0.5,0.5,0.5,0.5,0.5',
+                    help='pesos del modelo 1 por clase (bg,MA,HE,EX,SE)')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
 
@@ -221,6 +242,21 @@ def main():
     ).to(device)
     model.load_state_dict(ckpt['model'])
     model.eval()
+
+    model2 = None
+    if args.checkpoint2:
+        ckpt2 = torch.load(args.checkpoint2, map_location='cpu',
+                           weights_only=False)
+        cfg2 = ckpt2['config']
+        model2 = Segmenter(
+            encoder=cfg2['model']['encoder'],
+            n_classes=cfg2['model'].get('n_classes', 5),
+            fpn_channels=cfg2['model'].get('fpn_channels', 128),
+            decoder=cfg2['model'].get('decoder', 'fpn'),
+        ).to(device)
+        model2.load_state_dict(ckpt2['model'])
+        model2.eval()
+        print(f'ensemble con {args.checkpoint2}')
 
     if args.datasets:
         datasets = [d.strip() for d in args.datasets.split(',')]
@@ -244,7 +280,10 @@ def main():
     results = evaluate_sets(model, datasets, args.split,
                             args.patch_size, args.stride, device,
                             tta=args.tta, thresholds=thresholds,
-                            scales=scales)
+                            scales=scales, model2=model2,
+                            patch_size2=args.patch_size2,
+                            stride2=args.stride2,
+                            weights=[float(x) for x in args.weights.split(',')])
     summary = summarize(results)
 
     out = args.out or os.path.join(os.path.dirname(args.checkpoint),

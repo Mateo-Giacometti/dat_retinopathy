@@ -37,6 +37,10 @@ def main():
     ap.add_argument('--tta', action='store_true')
     ap.add_argument('--tta-scales', default=None)
     ap.add_argument('--thresholds', default='0.05:0.96:0.05')
+    ap.add_argument('--checkpoint2', default=None)
+    ap.add_argument('--patch-size2', type=int, default=384)
+    ap.add_argument('--stride2', type=int, default=128)
+    ap.add_argument('--weights', default='0.5,0.5,0.5,0.5,0.5')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
 
@@ -53,6 +57,20 @@ def main():
     ).to(device)
     model.load_state_dict(ckpt['model'])
     model.eval()
+    model2 = None
+    if args.checkpoint2:
+        ckpt2 = torch.load(args.checkpoint2, map_location='cpu',
+                           weights_only=False)
+        cfg2 = ckpt2['config']
+        model2 = Segmenter(
+            encoder=cfg2['model']['encoder'],
+            n_classes=cfg2['model'].get('n_classes', 5),
+            fpn_channels=cfg2['model'].get('fpn_channels', 128),
+            decoder=cfg2['model'].get('decoder', 'fpn'),
+        ).to(device)
+        model2.load_state_dict(ckpt2['model'])
+        model2.eval()
+        print(f'ensemble con {args.checkpoint2}')
 
     start, stop, step = [float(x) for x in args.thresholds.split(':')]
     thresholds = np.arange(start, stop, step)
@@ -79,6 +97,20 @@ def main():
         probs = sliding_window_predict_scales(model, img, args.patch_size,
                                               args.stride, device,
                                               tta=args.tta, scales=scales)
+        if model2 is not None:
+            probs2 = sliding_window_predict_scales(
+                model2, img, args.patch_size2, args.stride2, device,
+                tta=args.tta, scales=scales)
+            if probs2.shape != probs.shape:
+                probs2 = np.stack([
+                    cv2.resize(probs2[c], (probs.shape[2], probs.shape[1]),
+                               interpolation=cv2.INTER_LINEAR)
+                    for c in range(probs2.shape[0])
+                ])
+            w = np.asarray([float(x) for x in args.weights.split(',')],
+                           dtype=np.float32)[:, None, None]
+            probs = w * probs + (1.0 - w) * probs2
+            probs = probs / np.maximum(probs.sum(0, keepdims=True), 1e-8)
         gt = np.load(mask_path).astype(bool)  # (4,H,W)
         H, W = probs.shape[1], probs.shape[2]
         if gt.shape[1:] != (H, W):
@@ -122,6 +154,8 @@ def main():
         'stride': args.stride,
         'tta': args.tta,
         'tta_scales': args.tta_scales,
+        'checkpoint2': args.checkpoint2,
+        'weights': args.weights,
         'thresholds': best,
         'curves': curves,
     }, indent=2))
