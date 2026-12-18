@@ -34,10 +34,10 @@ modelo final entrenado en EyePACS.
 | `best.pt` | 0.7377 | 0.5728 | 0.8773 | 0.9463 | 0.1230 |
 | `best_calibrated_dirichlet.pt` | **0.7567** | **0.6893** | **0.8904** | **0.9455** | **0.1127** |
 
-El QWK zero-shot sobre el test oficial de grading es 0.7567, mucho mejor que el
-−0.045 reportado sobre las 81 imágenes de segmentación/XAI. Son benchmarks
-distintos: el de 81 es un subconjunto de segmentación, no el test oficial de
-grading.
+El QWK zero-shot sobre el test oficial de grading es 0.7567. Sobre las fotos de
+segmentación/XAI se había reportado −0.045, pero era un error de etiquetas: con el
+grado correcto es 0.472 (59 fotos). Los dos valores no son comparables entre sí,
+porque esas 59 no incluyen grados 0 ni 1.
 
 ## Fine-tune 5-fold
 

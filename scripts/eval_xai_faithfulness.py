@@ -92,14 +92,15 @@ def build_random_model(cfg: dict, device: str):
 def load_records(dataset: str, num_images: int = 0) -> list[dict]:
     recs = []
     if dataset == 'idrid':
-        df = pd.read_csv(IDRID_CSV).dropna(subset=['level'])
+        # level vacio = sin grado confiable: sirve para lo que no usa el grado
+        df = pd.read_csv(IDRID_CSV)
         for _, r in df.iterrows():
             recs.append({
                 'dataset': 'idrid',
                 'name': str(r['image']),
                 'img': IDRID_IMG / f"{r['image']}.jpg",
                 'mask_dir': IDRID_MASK,
-                'level': int(r['level']),
+                'level': int(r['level']) if pd.notna(r['level']) else None,
             })
     elif dataset == 'ddr':
         df = pd.read_csv(TEST_CSV)
@@ -138,6 +139,7 @@ def select_fidelity_records(records: list[dict], per_dataset: int = 50) -> list[
     for ds in sorted({r['dataset'] for r in records}):
         ds_recs = [r for r in records if r['dataset'] == ds]
         if ds == 'idrid':
+            ds_recs = [r for r in ds_recs if r['level'] is not None]
             groups = {}
             for r in ds_recs:
                 groups.setdefault(r['level'], []).append(r)

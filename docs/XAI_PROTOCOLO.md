@@ -169,6 +169,8 @@ El subconjunto y los pasos se guardan en `x0_report.json` (`meta.fidelity`) y en
 
 ## Enmienda 2 — 2026-10-22 (post-ejecución X0, validez del modelo; números superseded por Enmienda 4)
 
+> **Sin efecto en IDRiD desde la Enmienda 5**: las etiquetas estaban mal.
+
 **Hallazgo**: el clasificador `dat_tiny_512/best.pt` tiene un domain shift severo
 en IDRiD: accuracy 18/81 = 22.2%, QWK ≈ 0.002, y predice grado 3 en 57/81
 imágenes. En DDR test (223/225 con label de `DR_grading.csv`) accuracy 62.3%,
@@ -255,6 +257,8 @@ X1**. Se pre-registra antes de ejecutar los análisis.
 
 ## Enmienda 4 — 2026-10-22 (corrección de labels IDRiD)
 
+> **Corregida por la Enmienda 5**: el fix descripto acá siguió dejando grados mal.
+
 **Bug encontrado después de X0-bis**: `scripts/prepare_idrid.py` concatenaba los
 CSV de grading de train y test y normalizaba los IDs (`IDRiD_001` → `IDRiD_01`).
 Como ambos CSV empiezan en `IDRiD_001`, los IDs de train colisionaban con los de
@@ -275,3 +279,29 @@ Distribución corregida: `[11, 4, 25, 19, 22]` para grados 0–4 (antes
   mapas oracle. Los mapas `target=predicho` no cambiaron (la predicción no
   depende del label); los mapas `target=GT` sí se regeneraron.
 - Los resultados X0/X1 previos a este fix no deben citarse.
+
+---
+
+## Enmienda 5 — 2026-12-17 (grado de IDRiD por contenido; corrige la Enmienda 4)
+
+**Bug**: la Enmienda 4 siguió uniendo *Segmentation* y *Disease Grading* por número,
+pero cada parte numera sus fotos por separado (`IDRiD_01` es `IDRiD_102`). De las 59
+fotos que se pueden verificar, solo 26 tenían el grado correcto.
+
+**Fix**: `scripts/match_idrid_labels.py` busca cada foto por contenido. Se identifican
+60 de 81; se excluye `IDRiD_69`, que aparece con grados 4 y 3. Lista:
+`configs/splits/idrid_seg_por_contenido.csv` (grados 2/3/4: 37/14/8).
+`prepare_idrid.py` ya no une por número: `data/splits/idrid_seg.csv` conserva las 81 fotos
+y deja vacío el grado de las 22 que no se pueden verificar. La versión incorrecta quedó en
+`configs/splits/idrid_seg_enmienda4_incorrecto.csv`.
+
+**Qué cambia del protocolo**:
+- Lo que depende del grado en IDRiD usa solo esas 59 fotos. RD≥1 coincide con *all*.
+- Lo que no depende del grado (localización con target predicho, X2) mantiene las 81.
+- Mismos métodos, métricas, pasos, semillas, gate y tamaños de muestra.
+- Se decidió después de ver los resultados anteriores: es una corrección de un error de
+  datos, no un análisis pre-registrado.
+
+**Consecuencia**: accuracy 0.559 y QWK 0.472. La Enmienda 2 (domain shift severo) y los
+números de IDRiD que dependen del grado en las Enmiendas 2 a 4 quedan sin efecto. El
+gate X1 sigue en FAIL 0/4. Detalle: `docs/XAI_EVALUACION.md`.

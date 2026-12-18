@@ -1,11 +1,13 @@
 # Evaluación XAI — X0, X0-bis y X1
 
-> Protocolo: `docs/XAI_PROTOCOLO.md` (Enmiendas 1–4).
+> Protocolo: `docs/XAI_PROTOCOLO.md` (Enmiendas 1–5).
 > Este documento se completa después de cada fase. No se borran resultados negativos.
 >
-> **Aviso de versión**: los resultados X0/X1 previos a la corrección de labels
-> IDRiD (Enmienda 4) quedaron **superseded** y no deben citarse. Este documento
-> usa los labels corregidos (`idrid_seg.csv` regenerado el 2026-10-22).
+> **Aviso de versión (2026-12-17, Enmienda 5)**: los grados de IDRiD de la versión
+> anterior estaban mal asignados, también después de la Enmienda 4. Todo lo que
+> depende del grado en IDRiD se recalculó con las 59 fotos identificadas por
+> contenido. Las tablas con n = 81 no usan el grado y siguen siendo válidas; cada
+> una trae su control con n = 59. DDR no cambia.
 
 ## Estado
 
@@ -26,23 +28,30 @@
 | Entorno | `dat-ret` (torch 2.13) |
 | GPU | RTX 4060 8 GB |
 | Seeds | mapas 42; sanity 42; bootstrap 2026 |
-| Artefactos | `checkpoints/dat_tiny_512/xai_v2/` |
+| Artefactos | `checkpoints/dat_tiny_512/xai_v2/`; IDRiD con grado corregido: `xai_v3_idrid/` |
+| Resumen versionado | `docs/registro/xai_idrid_recalculo.json` (publicado y recalculado, con IC) |
 
-## 2. Corrección de labels IDRiD (Enmienda 4)
+## 2. Corrección de labels IDRiD (Enmiendas 4 y 5)
 
-`scripts/prepare_idrid.py` concatenaba los CSV de grading de train y test y
-normalizaba los IDs (`IDRiD_001` → `IDRiD_01`). Como ambos CSV empiezan en 001,
-**42/81 labels de IDRiD quedaron mal**. Se corrigió mapeando cada split de
-segmentación contra su propio CSV de grading.
+IDRiD tiene dos partes que numeran las fotos por separado: *Segmentation* (81, con
+máscaras) y *Disease Grading* (516, con grado). `IDRiD_01` de la primera es
+`IDRiD_102` de la segunda. `scripts/prepare_idrid.py` las une por número.
 
-| Versión | Distribución de grados (0–4) | Accuracy | QWK |
-|---|---|---:|---:|
-| Antes (incorrecta) | 24 / 3 / 23 / 19 / 12 | 0.222 | 0.002 |
-| **Corregida** | **11 / 4 / 25 / 19 / 22** | **0.284** | **−0.045** |
+- **Enmienda 4 (2026-10-22)**: corrigió una mezcla entre train y test, pero mantuvo
+  la unión por número. Las etiquetas siguieron mal.
+- **Enmienda 5 (2026-12-17)**: cada foto se busca por contenido
+  (`scripts/match_idrid_labels.py`). Se identifican 60 de 81; una aparece con dos
+  grados distintos y se excluye. Quedan **59**, de las que solo 26 tenían el grado
+  correcto.
 
-Los mapas `target=predicho` no cambiaron (la predicción no depende del label).
-Las métricas X0, la ablación X1 y X0-bis se recalcularon; los mapas
-`target=GT` se regeneraron.
+| Versión | n | Grados 0–4 | Accuracy | QWK |
+|---|---:|---|---:|---:|
+| Original (incorrecta) | 81 | 24 / 3 / 23 / 19 / 12 | 0.222 | 0.002 |
+| Enmienda 4 (incorrecta) | 81 | 11 / 4 / 25 / 19 / 22 | 0.284 | −0.045 |
+| **Enmienda 5 (por contenido)** | **59** | **0 / 0 / 37 / 14 / 8** | **0.559** | **0.472** |
+
+Una señal de que las versiones anteriores estaban mal: asignaban grado 0 a fotos
+que tienen al menos 23 lesiones anotadas.
 
 ## 3. X0 — baseline multi-métrica
 
@@ -50,12 +59,14 @@ Las métricas X0, la ablación X1 y X0-bis se recalcularon; los mapas
 
 | Dataset | n | Accuracy | QWK | Correctos | RD≥1 | Fidelidad |
 |---|---:|---:|---:|---:|---:|---:|
-| IDRiD | 81 | 0.284 | −0.045 | 23 | 70 | 50 |
+| IDRiD (grado por contenido) | 59 | 0.559 | 0.472 | 33 | 59 | 50 |
 | DDR test | 223 | 0.623 | 0.475 | 139 | 223 | 50 |
 
-IDRiD: 23/81 correctos; predicción dominante grado 3 (56/81). DDR: 139/223
-correctos; predicción dominante grado 2 (104/163 del grado 2). El domain shift
-de IDRiD sigue siendo severo, aunque menos extremo que con los labels erróneos.
+IDRiD: 33/59 correctos (accuracy IC 0.424–0.678; QWK IC 0.282–0.624). El error es
+hacia el grado 3: se predice 3 en 20 de 37 fotos de grado 2 y en 6 de 8 de grado 4.
+No hay fotos de grado 0 ni 1, así que no mide el rango completo y su QWK no es
+comparable con el de un conjunto con los cinco grados. DDR: 139/223 correctos;
+predicción dominante grado 2 (104/163 del grado 2).
 
 ### 3.2 Localización
 
@@ -75,6 +86,10 @@ de IDRiD sigue siendo severo, aunque menos extremo que con los labels erróneos.
 `density_cam` duplica a Grad-CAM++/HiResCAM en PG/EPG. IG gana PG y Dice@10%,
 pero pierde EPG frente a `density_cam` (0.137 vs 0.174 IDRiD; 0.077 vs 0.103 DDR).
 
+Esta tabla no usa el grado. Control con las 59 fotos de grado confirmado: mismo
+orden, con PG/EPG de 0.390/0.165 para `density_cam`, 0.729/0.134 para IG,
+0.170/0.071 para Grad-CAM++ y 0.186/0.070 para HiResCAM.
+
 ### 3.3 Fidelidad
 
 | Dataset | Método | n | Deletion ↓ | Insertion ↑ | ROAD ↓ | AOPC ↑ |
@@ -90,15 +105,29 @@ pero pierde EPG frente a `density_cam` (0.137 vs 0.174 IDRiD; 0.077 vs 0.103 DDR
 | DDR | HiResCAM | 50 | **0.186** | **0.580** | **0.202** | 0.431 |
 | DDR | IG | 50 | 0.175 | 0.524 | 0.258 | **0.442** |
 
+La fidelidad tampoco usa el grado, salvo para elegir las 50 fotos de IDRiD: la
+muestra de esta tabla se estratificó con grados incorrectos, así que es una muestra
+válida pero no estratificada. Con la muestra estratificada por el grado correcto:
+
+| IDRiD, muestra corregida | Deletion ↓ (n=50) | Insertion ↑ (n=50) | ROAD ↓ (n=25) |
+|---|---:|---:|---:|
+| density | 0.135 | 0.360 | 0.188 |
+| **density_cam** | 0.132 | 0.431 | **0.131** |
+| Grad-CAM++ | 0.194 | 0.516 | 0.191 |
+| HiResCAM | 0.195 | **0.524** | 0.190 |
+| IG | **0.109** | 0.516 | 0.230 |
+
 Lectura honesta:
-- `density_cam` es el mejor en **ROAD** (IDRiD 0.119; DDR 0.207), pero la ventaja
-  sobre Grad-CAM++/HiResCAM **no es significativa** tras corregir labels; sí es
-  significativa frente a IG en ambos datasets.
-- IG gana **deletion** y **insertion** en IDRiD; en DDR gana deletion pero no
-  insertion (Grad-CAM++/HiResCAM ganan insertion).
+- `density_cam` tiene el mejor **ROAD** en IDRiD con las dos muestras. La ventaja
+  sobre Grad-CAM++ depende de la muestra: no es concluyente con la primera (+0.024
+  [−0.046,+0.069]) y sí con la corregida (+0.060 [+0.015,+0.095], Holm 0.018). Con 25
+  fotos, no conviene afirmarla con fuerza. Frente a IG es concluyente en ambos
+  datasets. En DDR no hay diferencia con Grad-CAM++/HiResCAM.
+- IG gana **deletion** en IDRiD y DDR. En insertion, HiResCAM, Grad-CAM++ e IG
+  quedan muy cerca en IDRiD; en DDR ganan Grad-CAM++/HiResCAM.
 - `density_cam` gana **EPG** y AOPC es competitivo. No hay ganador único.
 
-### 3.4 Comparaciones vs `density_cam` (corregidas)
+### 3.4 Comparaciones vs `density_cam`
 
 | Dataset | Método | ΔEPG | ΔDeletion | ΔInsertion | ΔROAD |
 |---|---|---|---:|---:|---:|
@@ -111,7 +140,9 @@ Lectura honesta:
 
 Signo: Δ = método − `density_cam`; para deletion/ROAD negativo es mejor.
 Bootstrap pareado 2000; Holm dentro de métrica. La ventaja EPG de `density_cam`
-es robusta; la ventaja ROAD no siempre.
+es robusta; la ventaja ROAD no siempre. Con las 59 fotos, ΔEPG en IDRiD es −0.094
+[−0.109,−0.081] (Grad-CAM++), −0.095 [−0.110,−0.082] (HiResCAM) y −0.031
+[−0.046,−0.017] (IG).
 
 ### 3.5 Sanity y estabilidad
 
@@ -142,16 +173,17 @@ modelo random); Grad-CAM++/HiResCAM se parecen más al modelo random (0.37–0.4
 
 ### 4.1 Métricas por subset
 
-**IDRiD** (PG/EPG n=81/70/23; fidelidad 50/43/17; ROAD 25/21/9):
+**IDRiD, grado por contenido** (PG/EPG n=59/33; fidelidad 50/28; ROAD 25/16). Las 59
+fotos son de grado 2 a 4, así que RD≥1 coincide con *all*:
 
 | Subset | Método | PG ↑ | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ |
 |---|---|---:|---:|---:|---:|---:|
-| all | density_cam | 0.432 | **0.174** | 0.125 | 0.447 | **0.119** |
-| all | IG | **0.741** | 0.137 | **0.099** | **0.522** | 0.188 |
-| RD≥1 | density_cam | 0.443 | **0.172** | 0.128 | 0.450 | **0.123** |
-| RD≥1 | IG | **0.714** | 0.135 | **0.103** | **0.521** | 0.188 |
-| correct | density_cam | 0.261 | **0.164** | 0.135 | 0.454 | **0.170** |
-| correct | IG | **0.696** | 0.137 | **0.117** | **0.527** | 0.249 |
+| all = RD≥1 | density_cam | 0.390 | **0.165** | 0.132 | 0.431 | **0.131** |
+| all = RD≥1 | Grad-CAM++ | 0.170 | 0.071 | 0.194 | **0.516** | 0.191 |
+| all = RD≥1 | IG | **0.729** | 0.134 | **0.109** | **0.516** | 0.230 |
+| correct | density_cam | 0.303 | **0.139** | 0.155 | 0.406 | **0.164** |
+| correct | Grad-CAM++ | 0.273 | 0.061 | 0.224 | 0.491 | 0.237 |
+| correct | IG | **0.727** | 0.118 | **0.146** | **0.496** | 0.269 |
 
 **DDR** (PG/EPG n=223/139; fidelidad 50/34; ROAD 25/17):
 
@@ -162,12 +194,16 @@ modelo random); Grad-CAM++/HiResCAM se parecen más al modelo random (0.37–0.4
 | correct | density_cam | 0.273 | **0.107** | 0.222 | 0.467 | **0.237** |
 | correct | IG | **0.496** | 0.076 | **0.173** | **0.541** | 0.281 |
 
-- La ventaja de `density_cam` en **EPG** se mantiene en RD≥1 y correctos, en
-  ambos datasets.
-- IG mantiene su ventaja en **PG**, **deletion** e **insertion**.
-- En IDRiD correct (n=23), Grad-CAM++/HiResCAM suben en PG (0.435/0.391) porque
-  el subset son casos grado 2–3 fáciles; el EPG de `density_cam` sigue siendo
-  mayor. Es un subconjunto chico y sesgado: **no usar para claims fuertes**.
+- La ventaja de `density_cam` en **EPG** se mantiene en correctos, en ambos
+  datasets.
+- IG mantiene su ventaja en **PG** e **insertion** frente a `density_cam`. En
+  deletion, la diferencia en IDRiD correct no es concluyente (−0.009
+  [−0.033,+0.014]).
+- En IDRiD correct, Grad-CAM++ ya no supera a `density_cam` en PG (0.273 vs 0.303).
+  La inversión publicada antes (0.435 vs 0.261, n=23) salía de las etiquetas mal
+  asignadas: con las mismas 59 fotos y las etiquetas viejas se repite (0.412 vs
+  0.235, n=17). Con n=33 sigue siendo un subconjunto chico: **no usar para claims
+  fuertes**.
 - En DDR correct, ROAD ya no favorece significativamente a `density_cam`
   (0.237 vs 0.239 Grad-CAM++; IC cruza 0), pero sigue mejor que IG.
 
@@ -177,44 +213,49 @@ Kendall τ entre subsets (5 métodos primarios):
 
 | Dataset | Contraste | EPG | Dice@10 | PG | ROAD |
 |---|---|---:|---:|---:|---:|
-| IDRiD | all vs RD≥1 | 1.00 | 1.00 | 1.00 | 1.00 |
-| IDRiD | all vs correct | 1.00 | 1.00 | 0.40 | 0.60 |
+| IDRiD | all vs correct | 1.00 | 1.00 | 0.80 | 1.00 |
 | DDR | all vs correct | 1.00 | 1.00 | 0.80 | 0.80 |
 
-**EPG y Dice@10% son perfectamente estables** en todos los subsets. PG es
-inestable en IDRiD correct (n=23), y ROAD tiene estabilidad media. Por eso el
-ranking para la tesis debe apoyarse en EPG/Dice y no solo en PG/ROAD.
+**EPG y Dice@10% son perfectamente estables** en todos los subsets. PG y ROAD lo
+son un poco menos (0.80–1.00). La inestabilidad de PG publicada antes en IDRiD
+correct (τ 0.40) salía de las etiquetas. El ranking para la tesis sigue
+apoyándose en EPG/Dice.
 
 ### 4.3 Oracle: target predicho vs target grado verdadero
 
 | Dataset | Subset | Método | PG pred | PG GT | EPG pred | EPG GT |
 |---|---|---|---:|---:|---:|---:|
-| IDRiD | all | density_cam | 0.432 | 0.321 | 0.174 | 0.149 |
-| IDRiD | RD≥1 | density_cam | 0.443 | 0.371 | 0.172 | 0.167 |
+| IDRiD (59) | all = RD≥1 | density_cam | 0.390 | 0.407 | 0.165 | 0.163 |
 | DDR | all | density_cam | 0.283 | 0.300 | 0.104 | 0.108 |
-| IDRiD | all | IG | 0.741 | 0.691 | 0.137 | 0.133 |
+| IDRiD (59) | all = RD≥1 | IG | 0.729 | 0.780 | 0.134 | 0.133 |
 | DDR | all | IG | 0.529 | 0.538 | 0.077 | 0.078 |
 
-- En IDRiD all, explicar la clase verdadera reduce PG de `density_cam`
-  (−0.111, IC [−0.185,−0.037]) y EPG (−0.025); en RD≥1 la caída no es
-  significativa (PG −0.071, IC [−0.143,+0.000]).
-- En DDR, donde el modelo acierta más, GT y pred son casi indistinguibles.
-- Conclusión: el domain shift de IDRiD afecta la explicación de la clase
-  verdadera, pero en RD≥1 la atención sigue alineada con lesiones.
+- En IDRiD, explicar el grado verdadero o el predicho da casi lo mismo: PG +0.017
+  [0.000,+0.068], EPG −0.003 [−0.006,0.000]. La caída publicada antes (PG −0.111,
+  n=81) incluía pedirle al modelo que explicara un grado equivocado: con las etiquetas
+  viejas y las mismas 59 fotos es −0.068 [−0.153,0.000]. El resto viene de las 22
+  fotos sin grado confiable.
+- En DDR, GT y pred también son casi indistinguibles.
+- Conclusión: la atención cae sobre lesiones tanto al explicar el grado predicho
+  como el verdadero.
 
 ### 4.4 Decisión de benchmark
 
 1. **DDR primario para fidelidad a la decisión** (223 labels, 139 correctos,
    QWK 0.475).
-2. **IDRiD RD≥1 primario para localización/stress test** (70 imágenes, máscaras
-   finas, domain shift documentado).
-3. **IDRiD correct (23) solo exploratorio** por n y sesgo de grados.
+2. **IDRiD primario para localización/stress test** (81 imágenes con target
+   predicho, que no necesita el grado; máscaras finas). Todo lo que use el grado va
+   con las 59 identificadas.
+3. **IDRiD correct (33) solo exploratorio** por n y porque no hay grados 0–1.
 4. Las conclusiones se basan en **EPG/Dice** (ranking estable); PG y ROAD se
    reportan como secundarias.
 
 ### 4.5 Figuras
 
-En `checkpoints/dat_tiny_512/xai_v2/figs/`:
+En `checkpoints/dat_tiny_512/xai_v2/figs/` (PNG y PDF), regeneradas el 2026-12-17 con
+`scripts/fig_xai_x0bis.py`. Las anteriores están en `figs/etiquetas_incorrectas/` y no
+deben usarse. La de *oracle* tenía además otro error: en el panel RD≥1, las barras
+"target=predicho" eran las de las 81 fotos.
 - `x0_bis_subsets.png`
 - `x0_bis_per_grade.png`
 - `x0_bis_oracle.png`
@@ -239,19 +280,26 @@ midió ΔP de la clase predicha y de P(referible). Reporte: `x2_causal_report.js
 | DDR | SE | 42 | +0.013 | +0.018 | 2.4% |
 | DDR | random | 225 | **+0.001** | +0.001 | 1.3% |
 
+La tabla no usa el grado. Con las 59 fotos: ALL +0.267, MA +0.010, HE +0.068, EX
++0.059, SE +0.022 y random +0.006 (cambio de grado 64.4% vs 3.4%).
+
 Correlación entre energía Deform-CAM (ALL) y ΔP:
 
 | Dataset | Subset | n | Spearman | AUC (ΔP>0.05) |
 |---|---|---:|---:|---:|
 | IDRiD | all | 81 | 0.187 | 0.707 |
-| IDRiD | correct | 23 | **0.502** | **0.857** |
+| IDRiD (59) | all | 59 | 0.148 [−0.130,0.406] | 0.642 |
+| IDRiD (59) | correct | 33 | 0.115 [−0.256,0.491] | 0.545 |
 | DDR | all | 225 | 0.185 | 0.634 |
 | DDR | correct | 139 | −0.024 | 0.562 |
 
 **Lectura**: el modelo **sí usa las lesiones**; borrarlas baja P mucho más que
-borrar una región random. La energía de Deform-CAM correlaciona positivamente
-en IDRiD (especialmente en correctos) y débilmente en DDR. Remover MA sola casi
-no cambia la decisión, consistente con su baja representación/energía.
+borrar una región random. **No hay evidencia de que la energía de Deform-CAM en
+las lesiones prediga cuánto pesan en la decisión**: en IDRiD la correlación es débil
+y su IC incluye el cero, y en DDR es baja (0.185) y nula en correctos. El 0.502
+publicado antes para IDRiD correct (n=23) salía de las etiquetas: con las mismas 59
+fotos y las etiquetas viejas da 0.451. Remover MA sola casi no cambia la decisión,
+consistente con su baja representación/energía.
 
 ### 4.7 X3 — Consistencia explicación–segmentación
 
@@ -283,11 +331,21 @@ conclusión no cambia.
 
 | Run | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ | PG ↑ |
 |---|---:|---:|---:|---:|---:|
-| X1-0 density_cam | **0.174** | **0.125** | **0.447** | **0.120** | 0.432 |
+| X1-0 density_cam | **0.174** | 0.125 | **0.447** | **0.120** | 0.432 |
 | X1-A + gradient | 0.092 | 0.124 | 0.391 | 0.154 | **0.457** |
-| X1-B + rollout | 0.088 | 0.122 | 0.388 | 0.154 | 0.395 |
+| X1-B + rollout | 0.088 | **0.122** | 0.388 | 0.154 | 0.395 |
 | X1-C + offset | 0.041 | 0.151 | 0.371 | 0.194 | 0.000 |
 | X1-C full (A+B+C) | 0.080 | 0.127 | 0.390 | 0.158 | 0.012 |
+
+Control con las 59 fotos y la muestra de fidelidad corregida: mismas conclusiones.
+
+| Run | EPG ↑ | Deletion ↓ | Insertion ↑ | ROAD ↓ | PG ↑ |
+|---|---:|---:|---:|---:|---:|
+| X1-0 density_cam | **0.165** | 0.132 | **0.431** | **0.131** | 0.390 |
+| X1-A + gradient | 0.088 | 0.119 | 0.373 | 0.159 | **0.458** |
+| X1-B + rollout | 0.084 | **0.118** | 0.369 | 0.159 | 0.390 |
+| X1-C + offset | 0.040 | 0.148 | 0.355 | 0.200 | 0.000 |
+| X1-C full (A+B+C) | 0.077 | 0.124 | 0.372 | 0.166 | 0.000 |
 
 **DDR** (PG/EPG n=225; fidelidad n=50; ROAD n=25):
 
@@ -317,7 +375,8 @@ mapa localizador.
 ### 5.3 Gate y decisión
 
 **FAIL 0/4** en ambos datasets para `x1_c_full` vs `x1_0`; PG drop 0.420 IDRiD y
-0.244 DDR. X1-A mejora PG (+0.025/+0.031) pero hunde EPG, insertion y ROAD.
+0.244 DDR. Con las 59 fotos de IDRiD el gate también falla 0/4 (PG drop 0.390).
+X1-A mejora PG (+0.025/+0.031) pero hunde EPG, insertion y ROAD.
 El CAM clase-discriminativo es esencial; el rollout no aporta; el offset solo no
 localiza. **Se conserva `density_cam`**; D/E/F no se ejecutan.
 
@@ -334,20 +393,24 @@ localiza. **Se conserva `density_cam`**; D/E/F no se ejecutan.
    ganador único: hay que reportar varios ejes.
 3. `density_cam` pasa sanity checks; Grad-CAM++/HiResCAM se parecen más al modelo
    random, una señal de menor especificidad al modelo.
-4. El domain shift de IDRiD es real (accuracy 0.284, QWK −0.045) pero no invalida
-   la localización en RD≥1; sí obliga a usar DDR como benchmark primario de
-   fidelidad a la decisión.
+4. En IDRiD el clasificador tiene un desempeño moderado (accuracy 0.559, QWK 0.472
+   en 59 fotos de grado 2–4), con sesgo hacia el grado 3. El colapso publicado antes
+   (QWK −0.045) era un error de etiquetas. DDR sigue siendo el benchmark primario de
+   fidelidad a la decisión por tamaño de muestra.
 5. MA sigue siendo la debilidad principal de Deform-CAM; X1 no la resolvió.
-6. X2 muestra que el modelo usa las lesiones (ΔP ALL >> random) y que la energía
-   de Deform-CAM correlaciona en IDRiD (ρ 0.50 en correctos), aunque no en DDR.
+6. X2 muestra que el modelo usa las lesiones (ΔP ALL >> random). No muestra que la
+   energía de Deform-CAM anticipe ese efecto, ni en IDRiD ni en DDR.
 7. X3 muestra baja concordancia con el segmentador; Deform-CAM no reemplaza una
    máscara y el segmentador actual tiene Dice bajo en estos cortes.
 
 ## 7. Limitaciones y resultados negativos
 
-- La versión X0/X1 anterior a la corrección de labels IDRiD es inválida y no debe
-  citarse.
-- IDRiD correct (23) es chico y sesgado a grados 2–3; solo exploratorio.
+- Las etiquetas de IDRiD estuvieron mal dos veces (Enmiendas 4 y 5). Ningún número
+  anterior que dependa del grado en IDRiD debe citarse.
+- 22 de las 81 fotos de IDRiD no tienen un grado confiable (21 sin copia en *Disease
+  Grading* y 1 con dos grados).
+- Las 59 útiles no incluyen grados 0 ni 1: no dicen nada sobre ojos sanos o leves.
+- IDRiD correct (33) es chico; solo exploratorio.
 - ROAD es una aproximación (`inpaint` Telea + ruido), no la implementación oficial.
 - El subset de fidelidad DDR es uniforme, no estratificado; su distribución es
   1:4, 2:39, 3:1, 4:6.
@@ -358,9 +421,13 @@ localiza. **Se conserva `density_cam`**; D/E/F no se ejecutan.
 
 ## 8. Reproducibilidad
 
+Los comandos escriben por defecto en `xai_v2/` y pisarían los reportes publicados: usar
+otro `--out` al repetirlos. X0-bis, DAS y el gate tienen esa ruta fija o por defecto.
+
 ```bash
-# Labels IDRiD corregidos
-python scripts/prepare_idrid.py
+# Labels IDRiD (Enmienda 5): cruce por contenido y CSV con las 81 fotos, 59 con grado
+python scripts/match_idrid_labels.py --out docs/registro/idrid_etiquetas_por_contenido.csv
+python scripts/prepare_idrid.py --labels-only
 
 # X0 métricas (maps ya cacheados)
 python scripts/eval_xai_faithfulness.py --stage metrics \
@@ -384,4 +451,9 @@ python scripts/eval_xai_gate.py
 
 # Oracle target=GT
 python scripts/eval_xai_oracle.py --overwrite
+
+# Recálculo de IDRiD solo con las 59 fotos, en carpeta aparte, y figuras de X0-bis
+python scripts/recalc_xai_idrid.py
+python scripts/compare_xai_idrid.py
+python scripts/fig_xai_x0bis.py
 ```
