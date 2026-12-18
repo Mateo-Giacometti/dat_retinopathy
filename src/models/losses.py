@@ -47,9 +47,13 @@ class DiceLoss(nn.Module):
     """
 
     def __init__(self, smooth: float = 1.0, mode: str = 'binary',
-                 class_weights=None):
+                 class_weights=None, skip_absent: bool = False):
         super().__init__()
         self.smooth = smooth
+        # v2 (L1): promedia solo las clases presentes en cada parche. Con una
+        # clase ausente el Dice vale 1/(1+p): castiga casi igual pocos o muchos
+        # pixeles de falsa alarma y empuja a no predecirla.
+        self.skip_absent = skip_absent
         self.mode = mode  # 'binary' | 'multiclass'
         if class_weights is not None and not torch.is_tensor(class_weights):
             class_weights = torch.tensor(class_weights, dtype=torch.float32)
@@ -78,6 +82,9 @@ class DiceLoss(nn.Module):
         inter = (p * t).sum(2)
         denom = p.sum(2) + t.sum(2)
         dice = (2.0 * inter + self.smooth) / (denom + self.smooth)
+        if self.skip_absent:
+            present = (t.sum(2) > 0).float()
+            return ((1.0 - dice) * present).sum() / present.sum()
         per_class = 1.0 - dice.mean(0)  # [C]
         if self.class_weights is not None:
             w = self.class_weights.to(seg_logits.device)
@@ -93,10 +100,10 @@ class FocalDiceLoss(nn.Module):
 
     def __init__(self, gamma: float = 2.0, dice_weight: float = 0.6,
                  focal_weight: float = 0.4, n_classes: int = 5,
-                 focal_alpha=None, dice_weights=None):
+                 focal_alpha=None, dice_weights=None, skip_absent: bool = False):
         super().__init__()
         self.dice = DiceLoss(mode='multiclass' if n_classes > 1 else 'binary',
-                             class_weights=dice_weights)
+                             class_weights=dice_weights, skip_absent=skip_absent)
         self.dice_weight = dice_weight
         self.focal_weight = focal_weight
         self.gamma = gamma

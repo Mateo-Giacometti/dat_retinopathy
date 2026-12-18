@@ -38,6 +38,9 @@ TYPE_DIRS_DDR = {k: k for k in TYPES}
 SUFFIX = {'MA': 'MA', 'HE': 'HE', 'EX': 'EX', 'SE': 'SE'}
 
 
+# ERROR CONOCIDO (se conserva para poder reproducir los resultados v1): el orden
+# correcto de cv2.boundingRect es x, y, w, h. Version corregida: crop_fov en
+# src/data/seg_v2.py. Efecto medido: docs/registro/auditoria_seg_v1.json.
 def crop_black_borders(img, thresh=10, pad_frac=0.02):
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     mask = gray > thresh
