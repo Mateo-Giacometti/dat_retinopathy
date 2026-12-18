@@ -37,6 +37,12 @@ T ajustado en EyePACS val con LBFGS sobre NLL. APTOS mejora marginal (domain shi
 
 ## Segmentación — lesiones (MA, HE, EX, SE)
 
+> **Nota (2026-12-16)**: una auditoría encontró defectos en el recorte, la
+> validación por época, los umbrales y las particiones que afectan a **todos** los
+> números de segmentación de esta sección, incluido el 0.5059. Quedan como
+> histórico. La línea corregida (v2), con su protocolo y resultados, está en
+> `docs/BITACORA_SEG_V2.md`.
+
 > **Nota (2026-10-25)**: los runs S3–S18 usaron `seg_fullres_test.csv` como validación para early stopping (leakage). El baseline honesto reentrenado con val real (E0-A2-val) da **mDice test 0.4089**, no 0.4814. Los números históricos quedan como referencia optimista; ver `docs/SEG_EXPERIMENTOS.md`.
 
 | # | Fecha | Método | Datos | Loss | mDice (val) | mDice test | Nota |
@@ -130,7 +136,7 @@ Conclusión: más datos ≠ mejor; la calidad/coherencia de anotación domina. M
 
 | Método | Pointing Game | Energy PG | Tipo |
 |---|---|---|---|
-| Deform-CAM `density_cam` | **0.432** (0.443 en RD≥1) | **0.174** (0.172) | nativo |
+| Deform-CAM `density_cam` | **0.432** | **0.174** | nativo |
 | Integrated Gradients | 0.741 | 0.137 | post-hoc |
 | Grad-CAM++ | 0.198 | 0.075 | post-hoc |
 | `density` (sin CAM) | 0.000 | 0.062 | nativo sin clase |
@@ -142,6 +148,27 @@ como ambos empiezan en 001, **42/81 labels estaban mal**. Se corrigió mapeando
 cada split contra su CSV. Distribución corregida: `[11,4,25,19,22]`.
 IDRiD corregido: accuracy **0.284**, QWK **−0.045**, 23/81 correctos.
 Los X0/X1 previos a este fix quedan **superseded**.
+
+> **Esta corrección también estaba mal; ver la siguiente.**
+
+### Corrección por contenido (Enmienda 5, 2026-12-17)
+
+Las partes *Segmentation* y *Disease Grading* de IDRiD numeran las fotos por separado, y
+`prepare_idrid.py` las une por número. Se identificó cada foto por contenido: 59 de 81
+tienen un grado confiable (37/14/8 de grado 2/3/4) y solo 26 lo tenían bien. Se
+recalculó todo lo que depende del grado.
+
+| En IDRiD | Enmienda 4, incorrecto (n) | Enmienda 5 (n) |
+|---|---:|---:|
+| Accuracy / QWK del clasificador | 0.284 / −0.045 (81) | **0.559 / 0.472** (59) |
+| ρ entre energía de Deform-CAM y ΔP, en correctos | 0.502 (23) | **0.115** [−0.256,0.491] (33) |
+| PG con target verdadero menos predicho, `density_cam` | −0.111 (81) | **+0.017** [0.000,0.068] (59) |
+| QWK sin normalizar → Reinhard | −0.064 → +0.054 (81) | **0.452 → 0.227** (59) |
+| Gate X1 | FAIL 0/4 | FAIL 0/4 |
+
+Se mantienen: EPG superior de `density_cam`, PG superior de IG, uso causal de las lesiones
+y X1 negativo. Detalle: `docs/XAI_EVALUACION.md` y `docs/BITACORA_SEG_V2.md` §5; reportes
+en `xai_v3_idrid/`, resumen en `docs/registro/xai_idrid_recalculo.json`.
 
 ### X0 — evaluación multi-métrica (2026-10-22)
 
@@ -166,8 +193,8 @@ Hallazgos:
 - Sanity (seed 42): `density_cam` 0.047; Grad-CAM++ 0.398; HiResCAM 0.368;
   IG −0.018. `density_cam` es el que menos se parece al modelo random.
 - Estabilidad flip H: `density_cam` 0.768; Grad-CAM++ 0.963; IG 0.747.
-- Validez corregida: IDRiD 0.284/−0.045 (predice grado 3 en 56/81); DDR
-  0.623/0.475 (223 labels). XAI evalúa atención, no valida el grado clínico.
+- Validez: IDRiD 0.559/0.472 (59 fotos, Enmienda 5); DDR 0.623/0.475 (223
+  labels). XAI evalúa atención, no valida el grado clínico.
 
 ### X0-bis — validez y subsets (2026-10-22)
 
@@ -177,21 +204,22 @@ Reporte: `x0_bis_report.json`; oracle: `x0_gt_report.json`.
 |---|---|---|---:|---:|---:|---:|---:|
 | IDRiD | all (81) | density_cam | 0.432 | **0.174** | 0.125 | 0.447 | **0.119** |
 | IDRiD | all (81) | IG | **0.741** | 0.137 | **0.099** | **0.522** | 0.188 |
-| IDRiD | RD≥1 (70) | density_cam | 0.443 | **0.172** | 0.128 | 0.450 | **0.123** |
-| IDRiD | RD≥1 (70) | IG | **0.714** | 0.135 | **0.103** | **0.521** | 0.188 |
-| IDRiD | correct (23) | density_cam | 0.261 | **0.164** | 0.135 | 0.454 | **0.170** |
-| IDRiD | correct (23) | IG | **0.696** | 0.137 | **0.117** | **0.527** | 0.249 |
+| IDRiD | grado confiable (59) | density_cam | 0.390 | **0.165** | 0.132 | 0.431 | **0.131** |
+| IDRiD | grado confiable (59) | IG | **0.729** | 0.134 | **0.109** | **0.516** | 0.230 |
+| IDRiD | correct (33) | density_cam | 0.303 | **0.139** | 0.155 | 0.406 | **0.164** |
+| IDRiD | correct (33) | IG | **0.727** | 0.118 | **0.146** | **0.496** | 0.269 |
 | DDR | all (223) | density_cam | 0.283 | **0.104** | 0.191 | 0.452 | **0.207** |
 | DDR | all (223) | IG | **0.529** | 0.077 | **0.175** | **0.524** | 0.258 |
 | DDR | correct (139) | density_cam | 0.273 | **0.107** | 0.222 | 0.467 | **0.237** |
 | DDR | correct (139) | IG | **0.496** | 0.076 | **0.173** | **0.541** | 0.281 |
 
-- Ranking EPG/Dice@10 estable (Kendall τ = 1.00 entre all/RD≥1/correct); PG
-  inestable en IDRiD correct (τ = 0.40).
-- Oracle IDRiD all: `density_cam` PG 0.432→0.321 y EPG 0.174→0.149 con
-  target=GT; en RD≥1 la caída no es significativa (PG −0.071 IC [−0.143,0.000]).
-- Decisión: **DDR primario para fidelidad a la decisión**; **IDRiD RD≥1 primario
-  para localización/stress test**; IDRiD correct solo exploratorio.
+- Ranking EPG/Dice@10 estable (Kendall τ = 1.00 entre all y correct); PG en IDRiD
+  correct τ = 0.80.
+- Oracle IDRiD (59): explicar el grado verdadero o el predicho da casi lo mismo
+  (`density_cam` PG 0.390→0.407, EPG 0.165→0.163).
+- Decisión: **DDR primario para fidelidad a la decisión**; **IDRiD primario para
+  localización/stress test**; IDRiD correct solo exploratorio.
+- Las filas de IDRiD de 59 y 33 fotos son de la Enmienda 5 (2026-12-17).
 
 ### C2 — Normalización de color cross-dataset (2026-10-26)
 
@@ -200,23 +228,25 @@ cuantiles por canal en IDRiD y DDR, sin reentrenar.
 
 | Dataset | Método | QWK | AUC macro | ECE |
 |---|---|---:|---:|---:|
-| IDRiD | none | −0.064 | 0.528 | 0.346 |
-| IDRiD | Reinhard | **+0.054** | 0.482 | 0.417 |
-| IDRiD | hist | −0.073 | 0.498 | 0.341 |
+| IDRiD (59) | none | **0.452** | 0.825 | 0.167 |
+| IDRiD (59) | Reinhard | 0.227 | 0.621 | 0.405 |
+| IDRiD (59) | hist | 0.392 | 0.749 | 0.167 |
 | DDR | none | **0.475** | 0.880 | 0.107 |
 | DDR | Reinhard | 0.170 | 0.723 | 0.434 |
 | DDR | hist | 0.337 | 0.844 | 0.107 |
 
-**Conclusión**: Reinhard mejora levemente IDRiD (QWK −0.064→+0.054) pero
-destruye DDR (0.475→0.170); hist también degrada DDR. No se adopta. El domain
-shift no se explica solo por color; probablemente pesan distribución de grados
-y criterios de anotación. Reporte: `color_norm_idrid_ddr.json`.
+**Conclusión (corregida el 2026-12-17)**: las dos normalizaciones empeoran IDRiD y DDR;
+Reinhard es la peor. No se adopta. La mejora de Reinhard en IDRiD publicada antes
+(−0.064→+0.054) usaba etiquetas mal asignadas y no debe citarse. En IDRiD son estimaciones puntuales,
+sin IC, y la AUC promedia solo los grados 2 a 4. El QWK difiere del de X0 (0.472) por el
+preprocesamiento. Reportes: DDR `color_norm_idrid_ddr.json`; IDRiD
+`xai_v3_idrid/color_norm.json`.
 
 ### X2/X3 — Validación causal y consistencia (2026-10-25)
 
 | ID | Experimento | Resultado | Conclusión |
 |---|---|---|---|
-| X2 | Inpaint lesiones GT vs random | IDRiD ΔP ALL +0.286 vs random +0.009 (flip 67.9% vs 4.9%); DDR +0.078 vs +0.001 | El modelo usa lesiones; Deform-CAM correlaciona en IDRiD (ρ 0.50 en correctos) |
+| X2 | Inpaint lesiones GT vs random | IDRiD ΔP ALL +0.286 vs random +0.009 (flip 67.9% vs 4.9%); DDR +0.078 vs +0.001 | El modelo usa lesiones; sin evidencia de que la energía de Deform-CAM anticipe el efecto (IDRiD correctos ρ 0.115 [−0.256,0.491], n=33) |
 | X3 | Deform-CAM vs EffNet A2_val | IDRiD test top10-vs-GT Dice 0.194; DDR 0.084; seg Dice GT 0.083/0.133 | Concordancia baja; Deform-CAM no reemplaza segmentación |
 
 Reportes: `x2_causal_report.json`, `x3_consistency_report.json`.
