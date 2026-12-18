@@ -1,10 +1,10 @@
 # Handover — Estado del proyecto para próxima sesión
 
-> **Última actualización**: 2026-12-18 (segmentación v2) · **Branch**: `seg-v2-base`, con cambios sin commit · antes: 2026-10-22, `main` (cierre X0-bis)
+> **Última actualización**: 2026-12-18 (segmentación v2) · **Branch**: `main` (merge del PR #1, `8dc9d06`) · antes: 2026-10-22 (cierre X0-bis)
 > **GPU**: RTX 4060 8GB · **Entorno**: `dat-ret` (Python 3.11, torch 2.13, timm 1.0.28) · **Modo**: build
 > **Nota**: este archivo reemplaza el handover del 2025-09-05 (desactualizado). El detalle experimental completo está en `docs/REGISTRO_EXPERIMENTOS.md`, `docs/CALIBRACION.md` y `docs/ABLACION_DATOS.md`.
 
-> **Segmentación v2 (2026-12-18)**: cerrada en la rama `seg-v2-base`. Sistema final: promedio de R1 s42 y E2 s42, AUPR media test 0.524. Los números de segmentación v1 que siguen en este archivo (0.5059, 0.48, ablaciones A/O) tienen defectos conocidos y no son comparables. Leer primero `docs/BITACORA_SEG_V2.md` y `docs/RESUMEN_TANDA_2026-12-17.md`.
+> **Segmentación v2 (2026-12-18)**: cerrada y en `main` (PR #1). Sistema final: promedio de R1 s42 y E2 s42, AUPR media test 0.524. Los números de segmentación v1 que siguen en este archivo (0.5059, 0.48, ablaciones A/O) tienen defectos conocidos y no son comparables. Leer primero `docs/BITACORA_SEG_V2.md` y `docs/RESUMEN_TANDA_2026-12-17.md`.
 
 ## 1. Qué está hecho y dónde están los números
 
@@ -86,7 +86,7 @@
 5. **FGADR real**: esperar respuesta de Zhou; si llega, entrar como fuente aislada con la misma regla de corte (≥0.4734).
 6. **Investigación pendiente de la sesión anterior**: la última request de `dat-v2` ("cosas interesantes para agregar + bibliografía") falló por `APIError: reasoning encrypted_content has expired`; quedó sin responder.
 
-**Cerrado el 2026-12-16 a 18 (rama `seg-v2-base`)**: segmentación v2 desde la auditoría (D1–D8) hasta el test. R1 (entrenamiento estable) adoptado; L1 y E1 no adoptados; E2 (retina a 2048 px) reemplaza a R1 por CV (+0.055, IC 97.5% 0.022–0.086, 435 imágenes); promediar R1 + E2 mejora AUPR y FROC (+0.039 de sensibilidad, MA incluidos). Test: sistema 0.524, +0.060 sobre R1, +0.007 no concluyente sobre E2. Clasificación: ninguna variante adoptada (K3 ambos ojos no se confirmó en Messidor-2; C768 a 768 px no pasó el filtro); el modelo final no cambia. Corrección de los grados de IDRiD en XAI. Ver `docs/BITACORA_SEG_V2.md`, `docs/BITACORA_CLASIFICACION.md`, `docs/RESUMEN_TANDA_2026-12-17.md`.
+**Cerrado el 2026-12-16 a 18 (PR #1, mergeado a `main`)**: segmentación v2 desde la auditoría (D1–D8) hasta el test. R1 (entrenamiento estable) adoptado; L1 y E1 no adoptados; E2 (retina a 2048 px) reemplaza a R1 por CV (+0.055, IC 97.5% 0.022–0.086, 435 imágenes); promediar R1 + E2 mejora AUPR y FROC (+0.039 de sensibilidad, MA incluidos). Test: sistema 0.524, +0.060 sobre R1, +0.007 no concluyente sobre E2. Clasificación: ninguna variante adoptada (K3 ambos ojos no se confirmó en Messidor-2; C768 a 768 px no pasó el filtro); el modelo final no cambia. Corrección de los grados de IDRiD en XAI. Ver `docs/BITACORA_SEG_V2.md`, `docs/BITACORA_CLASIFICACION.md`, `docs/RESUMEN_TANDA_2026-12-17.md`.
 
 **Cerrado en la sesión del 2026-10-22**: X0, X0-bis, X1 (negativo), E0/E1 (baseline honesto + thresholds), X2/X3 (causal/consistencia), E2 HR-FPN 384/512, E3 MA two-stage (negativo) e IDRiD fine-tune (positivo como domain adaptation: QWK test 0.7567→0.8665, ECE cal 0.061; no reemplaza el modelo final). Segmentación final: **HR-FPN 512 + TTA + thresholds, test 0.5059** (MA 0.336 / HE 0.354 / EX 0.551 / SE 0.784); HR-FPN 384 0.4862; A2_val 0.4255; histórico test-selected 0.4814. Ensemble A2+HR-FPN val 0.523 pero test 0.4812: rechazado. Normalización de color Reinhard mejora IDRiD pero destruye DDR: no adoptada. E3 MA two-stage: candidatos 1e-7 recall 0.90, classifier AP 0.795 y refiner posD 0.530, pero val MA 0.500–0.512 < base 0.507; no se evaluó test. Ver `docs/IDRID_FINETUNE.md`, `docs/E3_MA_TWO_STAGE.md`, `docs/XAI_EVALUACION.md`, `docs/SEG_EXPERIMENTOS.md`.
 
@@ -127,7 +127,7 @@ python scripts/eval_xai.py --checkpoint checkpoints/dat_tiny_512/best.pt \
 
 ## 7. Estado de git
 
-Al 2026-12-18 la rama `seg-v2-base` tiene todo el trabajo de v2, clasificación y la corrección de IDRiD **sin commit** (archivos modificados y nuevos; ver `git status`). `main` quedó limpio al cierre X0-bis (40+ commits, ahead de `origin/main`). Único untracked: `dat-v1.json` y `dat-v2.json` (exports de conversación; decidir si se commitean o se agregan a `.gitignore`). Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
+Al 2026-12-18 `main` incluye todo el trabajo de v2, clasificación y la corrección de IDRiD (PR #1, merge `8dc9d06`, al día con `origin/main`); la rama `seg-v2-base` se borró después del merge. Sin seguimiento: `chats/` (exports de conversación) y `handoff/` (paquete de traspaso); decidir si se agregan a `.gitignore`. Gitignored a propósito: `data/`, `checkpoints/`, `runs/`, `ppf/`, `entrega_tutor/`, `REPORTE_TRABAJO.md`, `PLAN_SEGMENTACION.md`, `hpo_*.db`.
 
 ## 8. Notas para el tutor
 
