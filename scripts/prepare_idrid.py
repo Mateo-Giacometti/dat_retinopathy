@@ -6,15 +6,15 @@ bordes negros + resize 512) para garantizar alineacion pixel-perfecta:
   - Mascaras por tipo (MA, HE, HE duros, HE blandos; EXCLUYE disco optico):
     crop + resize NEAREST + binarizar > 0
   - Mascara union de lesiones (OR de las 4)
-  - Cruza con el CSV de grading (IDRiD_001 -> IDRiD_01) y escribe
-    data/splits/idrid_seg.csv (image, level)
+  - Escribe data/splits/idrid_seg.csv (image, level, split) con las 81 fotos; level
+    queda vacio en las 22 sin grado confiable (ver load_levels)
 
 Uso:
     python scripts/prepare_idrid.py
+    python scripts/prepare_idrid.py --labels-only   # solo el CSV, no toca imagenes
 """
+import argparse
 import os
-import re
-import sys
 
 import cv2
 import numpy as np
@@ -23,10 +23,7 @@ from tqdm import tqdm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEG_ROOT = os.path.join(ROOT, 'data/idrid/A. Segmentation')
-GRAD_TRAIN_CSV = os.path.join(ROOT, 'data/idrid/B. Disease Grading/2. Groundtruths',
-                              'a. IDRiD_Disease Grading_Training Labels.csv')
-GRAD_TEST_CSV = os.path.join(ROOT, 'data/idrid/B. Disease Grading/2. Groundtruths',
-                             'b. IDRiD_Disease Grading_Testing Labels.csv')
+MATCH_CSV = os.path.join(ROOT, 'docs/registro/idrid_etiquetas_por_contenido.csv')
 OUT_IMG = os.path.join(ROOT, 'data/processed/idrid_512')
 OUT_MASK = os.path.join(ROOT, 'data/processed/idrid_masks_512')
 OUT_SPLIT = os.path.join(ROOT, 'data/splits/idrid_seg.csv')
@@ -65,22 +62,20 @@ def crop_mask(mask, box):
     return mask[y0:y1, x0:x1]
 
 
-def load_grading(csv_path):
-    """Carga un CSV de grading y normaliza IDRiD_001 -> IDRiD_01.
+def load_levels():
+    """Grado de cada foto de Segmentation, o ausente si no se puede saber.
 
-    IMPORTANTE: train y test tienen IDs superpuestos (ambos empiezan en 001).
-    Se deben mapear contra el split correcto de segmentacion; concatenarlos
-    produce colisiones y labels incorrectos.
+    IMPORTANTE: Segmentation y Disease Grading numeran las fotos por separado
+    (IDRiD_01 es IDRiD_102), asi que NO se pueden unir por numero. El cruce por
+    contenido lo hace scripts/match_idrid_labels.py: 59 de 81 tienen un grado unico.
     """
-    df = pd.read_csv(csv_path)
-    df = df.iloc[:, :2]
-    df.columns = ['image', 'level']
-    df['image'] = df['image'].str.replace(r'^IDRiD_0+', 'IDRiD_', regex=True)
-    df['image'] = df['image'].apply(lambda s: f'IDRiD_{int(s.split("_")[1]):02d}')
-    dup = df['image'].duplicated().sum()
-    if dup:
-        raise ValueError(f'{csv_path}: {dup} IDs duplicados tras normalizar')
-    return dict(zip(df['image'], df['level']))
+    if not os.path.exists(MATCH_CSV):
+        raise FileNotFoundError(f'{MATCH_CSV}: correr antes scripts/match_idrid_labels.py')
+    df = pd.read_csv(MATCH_CSV)
+    df = df[df['identificada'].astype(bool) & ~df['grado_ambiguo'].astype(bool)]
+    if df['seg'].duplicated().any():
+        raise ValueError(f'{MATCH_CSV}: imagenes duplicadas')
+    return dict(zip(df['seg'], df['grado'].astype(int)))
 
 
 def process_one(name, split, grad_level):
@@ -122,10 +117,10 @@ def process_one(name, split, grad_level):
 
 
 def main():
-    levels = {
-        'a. Training': load_grading(GRAD_TRAIN_CSV),
-        'b. Testing': load_grading(GRAD_TEST_CSV),
-    }
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--labels-only', action='store_true')
+    args = ap.parse_args()
+    levels = load_levels()
 
     os.makedirs(OUT_IMG, exist_ok=True)
     rows = []
@@ -133,18 +128,22 @@ def main():
         img_dir = os.path.join(SEG_ROOT, '1. Original Images', f'{split} Set')
         names = sorted(f[:-4] for f in os.listdir(img_dir) if f.endswith('.jpg'))
         for name in tqdm(names, desc=f'{split}'):
-            level = levels[split].get(name)
-            if level is None:
-                print(f'  WARNING: {name} sin grado en CSV, nivel=NaN')
-            row = process_one(name, split, level)
+            level = levels.get(name)
+            if args.labels_only:
+                row = {'image': name, 'level': level, 'split': split.lower()}
+            else:
+                row = process_one(name, split, level)
             if row:
                 rows.append(row)
 
     out = pd.DataFrame(rows)
+    out['level'] = out['level'].astype('Int64')
     out.to_csv(OUT_SPLIT, index=False)
-    print(f'\nimagenes procesadas: {len(out)} -> {OUT_IMG}')
-    print(f'mascaras -> {OUT_MASK} (MA, HE, EX, SE, ALL)')
-    print('dist grados:', out['level'].value_counts().sort_index().tolist())
+    if not args.labels_only:
+        print(f'\nimagenes procesadas: {len(out)} -> {OUT_IMG}')
+        print(f'mascaras -> {OUT_MASK} (MA, HE, EX, SE, ALL)')
+    print('grados:', out['level'].value_counts().sort_index().to_dict(),
+          '| sin grado confiable:', int(out['level'].isna().sum()))
     print(f'split csv -> {OUT_SPLIT}')
 
 
