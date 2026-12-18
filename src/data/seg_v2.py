@@ -90,14 +90,30 @@ def pad_to(a, size):
                               cv2.BORDER_CONSTANT, value=0)
 
 
+def elastic_deform(img, mask, rng, grid=4, std=10.0):
+    """Deformacion elastica suave: desplazamientos aleatorios en una grilla grid x grid
+    (desvio std en pixeles), interpolados con cubica a todo el parche. La imagen se
+    interpola en forma bilineal y la mascara por vecino mas cercano (guarda un bit
+    por lesion), con el mismo campo y bordes reflejados."""
+    H, W = mask.shape[:2]
+    d = rng.normal(0.0, std, (2, grid, grid)).astype('float32')
+    dx, dy = (cv2.resize(v, (W, H), interpolation=cv2.INTER_CUBIC) for v in d)
+    ys, xs = np.mgrid[0:H, 0:W].astype('float32')
+    mx, my = xs + dx, ys + dy
+    img = cv2.remap(np.ascontiguousarray(img), mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    mask = cv2.remap(np.ascontiguousarray(mask), mx, my, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REFLECT_101)
+    return img, mask
+
+
 class PatchDatasetV2(Dataset):
     def __init__(self, items, patch_size=512, patches_per_image=8,
                  lesion_prob=0.7, seed=42, scale_aug=None,
-                 fov_size=None):
+                 fov_size=None, elastic=None):
         self.items, self.P = items, patch_size
         self.k, self.lesion_prob, self.seed = patches_per_image, lesion_prob, seed
         self.scale = scale_aug  # {'prob', 'min', 'max'}: zoom log-uniforme
         self.fov = fov_size  # lado comun al que se lleva cada retina
+        self.elastic = elastic  # {'prob', 'grid', 'std'}: deformacion elastica suave
         self.epoch = 0
 
         def coords(it):
@@ -137,6 +153,8 @@ class PatchDatasetV2(Dataset):
                              interpolation=cv2.INTER_AREA if Q > P else cv2.INTER_LINEAR)
             # la mascara guarda un bit por lesion: no se puede interpolar
             mask = cv2.resize(mask, (P, P), interpolation=cv2.INTER_NEAREST_EXACT)
+        if self.elastic and rng.random() < self.elastic['prob']:
+            img, mask = elastic_deform(img, mask, rng, self.elastic['grid'], self.elastic['std'])
         # mismas transformaciones que antes: espejos, giro de 90 y brillo/contraste
         if rng.random() < 0.5:
             img, mask = img[:, ::-1], mask[:, ::-1]

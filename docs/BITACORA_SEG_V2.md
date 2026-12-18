@@ -703,6 +703,112 @@ por encima de 0.
 R1 s42. Se informa AUPR media con IC 95%, las secundarias del protocolo y TJDR-UWF aparte. El
 test no es intacto: fue consultado muchas veces en v1, y hay que declararlo en la tesis.
 
+### EL — Deformación elástica (escrito el 2026-12-18, 12:55, antes de correrlo)
+
+Origen: lista de la reunión con el tutor ("agregar aumentación deformable"). Elegido por el
+usuario entre las opciones viables; plan aprobado con una sola intensidad.
+
+- **Cambio único sobre E2** (base de v2): a la mitad de los parches de entrenamiento se le
+  aplica una deformación elástica. Desplazamientos aleatorios en una grilla de 4×4 puntos, con
+  desvío de 10 px, interpolados con cúbica a todo el parche de 512 px. La imagen se interpola
+  en forma bilineal y la máscara por vecino más cercano, con el mismo campo y bordes reflejados.
+  Hoy los aumentos son solo espejos, giros de 90° y brillo/contraste. Config:
+  `configs/seg_v2_el.yaml`; código: `elastic_deform` en `src/data/seg_v2.py`.
+- **Intensidad medida antes de entrenar** (200 campos al azar, sin datos): estiramiento típico
+  del 5% (mediana por píxel), pero el máximo de cada parche llega a 0.35 de mediana (p95
+  0.48). El desplazamiento máximo por parche es de 28 px de mediana. Un MA de 10 px conserva
+  entre 0.76 y 1.22 veces su área (p5 a p95; extremos 0.70 y 1.44). En el plan se había
+  estimado "~6%": vale para el estiramiento típico, no para el máximo. Los parámetros aprobados
+  no se cambian.
+- **Control visual:** `docs/registro/figs/elastica_control.png`
+  (`scripts/fig_elastic_seg_v2.py`). Las máscaras siguen a las lesiones y los vasos quedan
+  creíbles; el borde de la retina se ondula un poco.
+- **Pruebas:** con desvío 0 el parche no cambia; la máscara no inventa valores y cada lesión
+  conserva un área parecida; sin `elastic` en la config el muestreo es idéntico al de antes.
+- **Comparación primaria:** CV de 5 particiones (las mismas de la Enmienda 3), semilla 42,
+  época fija 10. Se entrenan solo los 5 modelos E2 + EL; los de E2 ya existen. AUPR agrupada
+  media de E2 + EL menos E2 sobre las 435 imágenes de DDR + IDRiD, IC 95% por bootstrap pareado
+  por ojo (2000 réplicas).
+- **Regla:** si el IC queda por encima de 0, EL entra en la receta. Si no, se registra como
+  negativo. No reemplaza al sistema final por sí solo: cambiarlo obligaría a usar el test por
+  segunda vez. Si es positivo, se propone entrenar E2 + EL con 3 semillas en train completo y
+  decidir entonces.
+- **Secundarias, sin decidir con ellas:** cada lesión (interesa MA), DDR e IDRiD por separado,
+  sin las 65 de la val original, TJDR-UWF, por partición, y FROC (sensibilidad media de 1, 2, 4
+  y 8 FP por imagen).
+- No usa el test.
+
+**Resultado (corrida del 18/12, 12:57 a 16:27; `docs/registro/cv5_EL_vs_E2.json`).** Los 5
+modelos terminaron las 10 épocas sin errores (pérdida final 0.144 a 0.153).
+
+| AUPR, E2 + EL − E2 | n | MA | HE | EX | SE | **Media** |
+|---|---:|---:|---:|---:|---:|---:|
+| **DDR + IDRiD (primaria)** | 435 | −0.005 [−0.013, +0.002] | −0.013 [−0.049, +0.024] | +0.020 [+0.005, +0.038] | −0.009 [−0.036, +0.022] | **−0.002 [−0.015, +0.012]** |
+| Sin las 65 de la val original | 370 | −0.007 | −0.022 | +0.023 | −0.019 | −0.006 [−0.021, +0.008] |
+| DDR | 381 | −0.006 | −0.006 | +0.011 | −0.019 | −0.005 [−0.021, +0.011] |
+| IDRiD | 54 | −0.002 | −0.024 | +0.022 | −0.002 | −0.001 [−0.020, +0.019] |
+| TJDR-UWF | 237 | +0.015 | −0.048 [−0.086, −0.010] | +0.038 | −0.007 | −0.000 [−0.024, +0.022] |
+
+- AUPR media de referencia y variante: 0.5605 y 0.5587.
+- Por partición (E2 → E2 + EL): 0.600 → 0.573, 0.513 → 0.533, 0.501 → 0.515, 0.589 → 0.591,
+  0.617 → 0.616. Dos suben, una baja y dos quedan igual.
+- FROC, sensibilidad media de 1 a 8 FP por imagen: +0.001 [−0.008, +0.009]. MA −0.002, EX
+  +0.011, ambas con IC que cruza 0.
+
+**Decisión según la regla: negativo.** El IC de la primaria cruza 0, así que EL no entra en la
+receta y no se entrenan semillas en train completo.
+
+- **Lectura.** Con esta intensidad, la deformación elástica no cambia la segmentación. La única
+  diferencia con IC fuera de 0 a favor es EX (+0.020). Es secundaria, entre más de veinte
+  comparaciones, y no alcanza para decidir; si se quisiera seguir, sería una hipótesis nueva
+  a probar con otra corrida.
+- **MA no mejora** (−0.005 [−0.013, +0.002]), que era la lesión que más interesaba.
+- **Límite.** Se probó una sola intensidad, como se aprobó. Este resultado no descarta otras
+  intensidades ni otras formas de aumento.
+
+### Diagnóstico de MA (2026-12-18, descriptivo, sin decisión)
+
+Objetivo: entender de dónde sale la AUPR baja de MA antes de proponer otra variante ("priorizar
+lo que peor funciona"). Se usan los conteos ya guardados del sistema R1 + E2 en las fotos no
+vistas de la CV de 5 (`seg_v2_mix_cv{k}`). No se entrena nada ni se usa el test. Script:
+`scripts/diag_ma_cv5.py` → `docs/registro/diag_ma_cv5.json`. Son estimaciones puntuales, sin IC.
+
+- **AUPR de MA:** 0.370 en DDR + IDRiD, 0.299 en DDR y 0.424 en IDRiD. Con recall 0.5, la
+  precisión es 0.27 en DDR y 0.43 en IDRiD.
+- **La métrica agrupada pesa más a IDRiD.** Sus 54 fotos aportan el 61% de los píxeles de MA,
+  contra 381 fotos de DDR. La mediana es de 9652 px de MA por foto en IDRiD y de 582 en DDR,
+  sobre todo por la resolución. No cambia ninguna decisión ya tomada, porque se fijó así antes
+  de ver resultados, pero conviene decirlo al reportar MA.
+- **Los falsos positivos se concentran.**
+  - Al umbral de Dice máximo, solo el 1.9% de los píxeles falsos positivos cae en las 69 fotos
+    sin MA. El sistema casi no inventa MA donde no hay.
+  - El 63% cae en el 10% de las fotos con más falsos positivos (29 de IDRiD y 14 de DDR). Son
+    fotos con muchas MA. Desde acá no se puede separar si son MA sin marcar, bordes o lesiones
+    vecinas; haría falta mirarlas.
+- **FROC de MA a 8 FP por foto:** 0.60 en DDR y 0.48 en IDRiD. Por cantidad de MA en la foto:
+  0.70 con 1 a 5, y 0.57 con 6 a 20 y con más de 20.
+- **Lesiones que el sistema no ve nunca.** La probabilidad queda por debajo de ~1e-7 en todos
+  sus píxeles, así que no aparecerían con ningún umbral. Son el 11.6% de las MA de DDR, en 161
+  fotos, y el 4.4% de las de IDRiD. Coincide con el ~10% que ya había encontrado E3 en la v1
+  (`docs/E3_MA_TWO_STAGE.md`).
+- **Mirada a 8 de ellas** (`docs/registro/figs/ma_no_vistas.png`, `scripts/fig_ma_no_vistas.py`).
+  Son 8 fotos de DDR al azar con semilla 0, con los modelos de su partición. Control: los
+  conteos recalculados coinciden con `val_froc.npz`. A simple vista, que no es un juicio
+  clínico:
+  - 3 tienen una mancha oscura clara en el canal verde y son errores del modelo: 007-4680-200,
+    de 192 px; 007-4090-200, al lado de un exudado; y 007-5063-300.
+  - 4 son marcas de 3 a 12 px donde no se distingue nada a esta escala.
+  - 1, de 108 px junto a un vaso, es dudosa.
+  - En los recortes de DDR se ven bloques de compresión JPEG del tamaño de una MA.
+  - Con 8 casos esto sirve para orientar, no para estimar proporciones.
+- **Lectura.**
+  - En DDR, parte del techo de MA parece venir de marcas que no se distinguen en la foto, y
+    eso no lo arregla ningún modelo.
+  - La otra parte son MA visibles con probabilidad casi 0.
+  - Un detector de MA (YOLACT o RF-DETR) solo ayudaría con la segunda parte. La v1 ya probó un
+    filtro de candidatos en dos etapas sin mejora (E3).
+  - Validar las marcas de DDR exigiría un lector experto, y eso está fuera del alcance actual.
+
 ## 5. Etiquetas de IDRiD en explicabilidad (2026-12-17)
 
 **Problema.** Las evaluaciones de explicabilidad usan las 81 fotos de la parte
@@ -826,6 +932,10 @@ python scripts/eval_seg_v2.py --checkpoint checkpoints/seg_v2_r1_s42/best.pt \
   checkpoints/seg_v2_e2_s42/best.pt --out-dir checkpoints/seg_v2_sistema_r1e2
 AUTORIZACION_TEST=si bash scripts/run_test_seg_v2.sh  # una sola vez, ya ejecutado (18/12)
 python scripts/test_seg_v2_difs.py --out docs/registro/test_seg_v2.json
+python scripts/fig_elastic_seg_v2.py
+bash scripts/run_cv5_el.sh  # EL: 5 modelos + compare_cv5_variante.py -> cv5_EL_vs_E2.json
+python scripts/diag_ma_cv5.py --out docs/registro/diag_ma_cv5.json
+python scripts/fig_ma_no_vistas.py --n 8 --out docs/registro/figs/ma_no_vistas.png
 python scripts/match_idrid_labels.py --out docs/registro/idrid_etiquetas_por_contenido.csv
 python scripts/recalc_xai_idrid.py
 python scripts/prepare_idrid.py --labels-only

@@ -1,0 +1,209 @@
+{
+ "fuente": "seg_v2_mix_cv{}",
+ "nota": "descriptivo; CV de 5, fotos no vistas, sin test",
+ "aupr": {
+  "objetivo": {
+   "n_fotos": 435,
+   "MA": 0.3697,
+   "HE": 0.5495,
+   "EX": 0.7471,
+   "SE": 0.61,
+   "MA_prec_con_rec_0.5, MA_rec_con_prec_0.5": [
+    0.3653,
+    0.36
+   ]
+  },
+  "ddr": {
+   "n_fotos": 381,
+   "MA": 0.2993,
+   "HE": 0.4852,
+   "EX": 0.6244,
+   "SE": 0.5603,
+   "MA_prec_con_rec_0.5, MA_rec_con_prec_0.5": [
+    0.265,
+    0.2403
+   ]
+  },
+  "idrid": {
+   "n_fotos": 54,
+   "MA": 0.4242,
+   "HE": 0.6166,
+   "EX": 0.8245,
+   "SE": 0.6526,
+   "MA_prec_con_rec_0.5, MA_rec_con_prec_0.5": [
+    0.4318,
+    0.4277
+   ]
+  }
+ },
+ "ma_pixeles": {
+  "ddr": {
+   "fotos": 381,
+   "fotos_con_MA": 312,
+   "pixeles_MA_por_foto_con_MA_mediana": 582.0,
+   "fraccion_de_todos_los_pixeles_MA": 0.3855,
+   "AUPR_por_foto_p25_p50_p75": [
+    0.2439,
+    0.4106,
+    0.5833
+   ]
+  },
+  "idrid": {
+   "fotos": 54,
+   "fotos_con_MA": 54,
+   "pixeles_MA_por_foto_con_MA_mediana": 9651.5,
+   "fraccion_de_todos_los_pixeles_MA": 0.6145,
+   "AUPR_por_foto_p25_p50_p75": [
+    0.3709,
+    0.4995,
+    0.5372
+   ]
+  }
+ },
+ "ma_umbral_dice_max": {
+  "bin": 425,
+  "precision_px": 0.4213,
+  "recall_px": 0.4445,
+  "fraccion_FP_en_fotos_sin_MA": 0.0191,
+  "fotos_sin_MA": 69,
+  "fraccion_FP_en_el_10pct_de_fotos_con_mas_FP": 0.6303,
+  "top10pct_fotos_FP_por_dataset": {
+   "ddr": 14,
+   "idrid": 29
+  },
+  "FP_por_dataset": {
+   "ddr": 0.4242,
+   "idrid": 0.5758
+  }
+ },
+ "froc": {
+  "objetivo": {
+   "n_lesiones": {
+    "MA": 8183,
+    "HE": 6080,
+    "EX": 20803,
+    "SE": 800
+   },
+   "1FP": {
+    "MA": 0.2598,
+    "HE": 0.3575,
+    "EX": 0.2878,
+    "SE": 0.4943,
+    "media": 0.3498
+   },
+   "2FP": {
+    "MA": 0.3654,
+    "HE": 0.4525,
+    "EX": 0.3894,
+    "SE": 0.5725,
+    "media": 0.445
+   },
+   "4FP": {
+    "MA": 0.4732,
+    "HE": 0.5421,
+    "EX": 0.5126,
+    "SE": 0.6283,
+    "media": 0.5391
+   },
+   "8FP": {
+    "MA": 0.5792,
+    "HE": 0.6397,
+    "EX": 0.6434,
+    "SE": 0.6945,
+    "media": 0.6392
+   }
+  },
+  "ddr": {
+   "n_lesiones": {
+    "MA": 5771,
+    "HE": 4715,
+    "EX": 13277,
+    "SE": 688
+   },
+   "1FP": {
+    "MA": 0.2843,
+    "HE": 0.3991,
+    "EX": 0.2635,
+    "SE": 0.4951,
+    "media": 0.3605
+   },
+   "2FP": {
+    "MA": 0.3876,
+    "HE": 0.4864,
+    "EX": 0.3656,
+    "SE": 0.5662,
+    "media": 0.4515
+   },
+   "4FP": {
+    "MA": 0.4883,
+    "HE": 0.5638,
+    "EX": 0.5008,
+    "SE": 0.6171,
+    "media": 0.5425
+   },
+   "8FP": {
+    "MA": 0.5973,
+    "HE": 0.6718,
+    "EX": 0.6526,
+    "SE": 0.6924,
+    "media": 0.6535
+   }
+  },
+  "idrid": {
+   "n_lesiones": {
+    "MA": 2412,
+    "HE": 1365,
+    "EX": 7526,
+    "SE": 112
+   },
+   "1FP": {
+    "MA": 0.1595,
+    "HE": 0.2127,
+    "EX": 0.267,
+    "SE": 0.5838,
+    "media": 0.3057
+   },
+   "2FP": {
+    "MA": 0.2331,
+    "HE": 0.3181,
+    "EX": 0.3704,
+    "SE": 0.6433,
+    "media": 0.3912
+   },
+   "4FP": {
+    "MA": 0.3495,
+    "HE": 0.4506,
+    "EX": 0.4803,
+    "SE": 0.8031,
+    "media": 0.5209
+   },
+   "8FP": {
+    "MA": 0.4796,
+    "HE": 0.563,
+    "EX": 0.593,
+    "SE": 0.8278,
+    "media": 0.6159
+   }
+  }
+ },
+ "ma_8fp_por_carga": {
+  "bin": 328,
+  "1-5_MA_en_la_foto": {
+   "fotos": 116,
+   "sens": 0.701
+  },
+  "6-20_MA_en_la_foto": {
+   "fotos": 136,
+   "sens": 0.569
+  },
+  "21+_MA_en_la_foto": {
+   "fotos": 114,
+   "sens": 0.5728
+  },
+  "nunca_vistas_ni_al_umbral_mas_bajo": {
+   "objetivo": 0.0943,
+   "ddr": 0.1156,
+   "idrid": 0.0435
+  }
+ }
+}

@@ -71,7 +71,8 @@ def main():
         train, val, t['epochs'] = train[::30], val[::12], 2
     target = np.array([i['dataset'] in TARGET for i in val])
     ds = PatchDatasetV2(train, d['patch_size'], d['patches_per_image'],
-                        d['lesion_prob'], seed, d.get('scale_aug'), d.get('fov_size'))
+                        d['lesion_prob'], seed, d.get('scale_aug'), d.get('fov_size'),
+                        d.get('elastic'))
     model = Segmenter(encoder=m['encoder'], decoder=m['decoder'], n_classes=5,
                       fpn_channels=m['fpn_channels']).cuda()
     crit = FocalDiceLoss(gamma=t['focal_gamma'], dice_weight=t['dice_weight'],

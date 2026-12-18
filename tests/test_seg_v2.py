@@ -8,7 +8,8 @@ import numpy as np
 import torch
 from sklearn.metrics import average_precision_score
 
-from src.data.seg_v2 import PatchDatasetV2, crop_fov, pack_masks, to_target, unpack_masks
+from src.data.seg_v2 import (PatchDatasetV2, crop_fov, elastic_deform, pack_masks,  # noqa: E501
+                             to_target, unpack_masks)
 from src.models.losses import DiceLoss
 from src.seg_metrics import (aupr, bin_of, bin_to_prob, dice_at, fit_bins, image_hist,
                              per_image, predict)
@@ -155,6 +156,42 @@ class Parches(unittest.TestCase):
                 a.append(max(int((d[i][1] == 1).sum()) for i in range(8)))
             self.assertAlmostEqual(a[0] / a[1], 1, delta=0.04)
             self.assertAlmostEqual(a[0] / (np.pi * 45 ** 2), 1, delta=0.05)
+
+
+class Elastica(unittest.TestCase):
+    def setUp(self):
+        rng = np.random.default_rng(0)
+        # parche del tamano real (512): ahi el desvio de 10 px estira ~6%
+        self.img = rng.integers(0, 255, (512, 512, 3), dtype='uint8')
+        self.m = np.zeros((512, 512), 'uint8')
+        cv2.circle(self.m, (150, 160), 5, 1, -1)   # MA de ~10 px
+        cv2.circle(self.m, (350, 330), 40, 2, -1)  # HE
+        self.m[340:360, 340:360] |= 4              # EX superpuesto con HE
+
+    def test_desvio_cero_no_cambia(self):
+        i, m = elastic_deform(self.img, self.m, np.random.default_rng(1), 4, 0.0)
+        self.assertTrue((i == self.img).all() and (m == self.m).all())
+
+    def test_mascara_valida_y_lesiones_conservadas(self):
+        i, m = elastic_deform(self.img, self.m, np.random.default_rng(1), 4, 10.0)
+        self.assertEqual(i.shape, self.img.shape)
+        self.assertEqual(i.dtype, self.img.dtype)
+        self.assertTrue(set(np.unique(m)) <= set(np.unique(self.m)))  # sin bits inventados
+        for b in (1, 2, 4):  # cada lesion sigue presente y con area parecida
+            a0, a1 = int(((self.m & b) > 0).sum()), int(((m & b) > 0).sum())
+            self.assertGreater(a1, 0.6 * a0)
+            self.assertLess(a1, 1.6 * a0)
+
+    def test_sin_configurar_no_cambia_el_muestreo(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            cv2.imwrite(str(t / 'm.png'), self.m)
+            cv2.imwrite(str(t / 'i.png'), self.img)
+            it = [{'img': t / 'i.png', 'mask': t / 'm.png'}]
+            a, b = PatchDatasetV2(it, 64, 4), PatchDatasetV2(it, 64, 4, elastic=None)
+            c = PatchDatasetV2(it, 64, 4, elastic={'prob': 1.0, 'grid': 4, 'std': 10.0})
+            self.assertTrue(all((a[k][0] == b[k][0]).all() for k in range(4)))
+            self.assertFalse(all((a[k][0] == c[k][0]).all() for k in range(4)))
 
 
 class Perdida(unittest.TestCase):

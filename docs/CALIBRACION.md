@@ -200,3 +200,118 @@ Leibig (sin calibrar, el referral deriva mal; calibrado, deriva lo que erra).
 - D: tabla cruzada 3×3 + recalibración por centro con pocos labels.
 - E: IC bootstrap por paciente (QWK/AUC/Brier/ECE), test ΔAUC<10pp.
 - F: sección fundamentos + figuras finales.
+
+## G. Qué aprendió el calibrador (2026-12-18)
+
+Pedido de la reunión con el tutor: "checkear explicabilidad sobre el calibrador: ¿aprende cuál
+era el problema del modelo original?". Análisis descriptivo, sin GPU: no decide nada.
+Script: `scripts/cal_explica.py`; resultados en `docs/registro/calibrador_explicacion.json`.
+EyePACS val es donde se ajustó el calibrador (dentro de muestra); Messidor-2 y APTOS, fuera.
+
+**Qué es.** El "Dirichlet" de este trabajo es una logística multinomial sobre los logits,
+z' = W z + b, con W de 5×5. Las columnas de W suman 0, así que la matriz se puede leer
+directamente. La decisión entre dos grados i y j depende de (W_i − W_j)·z + (b_i − b_j).
+
+**1. El modelo original era poco confiado.** Acierta mucho más de lo que dice:
+
+| | Confianza media (top-1) | Accuracy | NLL |
+|---|---:|---:|---:|
+| EyePACS val, sin calibrar | 0.699 | 0.859 | 0.535 |
+| EyePACS val, temperatura (T = 0.60) | 0.832 | 0.859 | 0.472 |
+| EyePACS val, Dirichlet | 0.856 | 0.865 | 0.434 |
+| Messidor-2, sin calibrar / Dirichlet | 0.644 / 0.781 | 0.778 / 0.775 | 0.655 / 0.602 |
+
+El clasificador se entrenó con pérdida focal (γ = 2, `configs/dat_tiny_512.yaml`), que baja la
+confianza en los ejemplos fáciles; la temperatura menor que 1 (agudizar) es coherente con eso.
+Es una explicación plausible, no probada: no se entrenó un control sin focal.
+
+**2. Repartía mal la probabilidad entre grados.** Probabilidad media asignada a cada grado
+contra su frecuencia real:
+
+| | 0 | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|---:|
+| EyePACS val, frecuencia | 0.735 | 0.069 | 0.151 | 0.025 | 0.020 |
+| EyePACS val, sin calibrar | 0.590 | **0.182** | 0.168 | 0.042 | 0.018 |
+| Messidor-2, frecuencia | 0.583 | 0.155 | 0.199 | 0.043 | 0.020 |
+| Messidor-2, sin calibrar | 0.460 | 0.172 | 0.276 | 0.071 | 0.021 |
+| APTOS, frecuencia | 0.493 | 0.101 | 0.273 | 0.053 | 0.081 |
+| APTOS, sin calibrar | 0.378 | 0.085 | 0.243 | **0.198** | 0.097 |
+
+El modelo pone poca probabilidad en el grado 0 en los tres conjuntos, demasiada en el 1 en
+EyePACS y demasiada en el 3 en APTOS. En EyePACS, después de calibrar, la probabilidad media
+coincide con la frecuencia, pero eso es mecánico: una logística con sesgo lo cumple siempre en
+los datos donde se ajusta.
+
+**3. Cómo lo corrige: sesgos entre grados vecinos y evidencia de los vecinos.** Log-odds
+calibrados (coeficientes sobre los logits z0…z4 y sesgo):
+
+| Decisión | z0 | z1 | z2 | z3 | z4 | Sesgo |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 contra 0 | −0.84 | 1.64 | 0.90 | 0.58 | 0.06 | +0.37 |
+| 2 contra 0 | −1.09 | 0.50 | 1.34 | 0.44 | 0.13 | +1.30 |
+| 2 contra 1 | −0.25 | −1.14 | 0.44 | −0.15 | 0.08 | +0.93 |
+| 3 contra 2 | 0.23 | 0.20 | −0.42 | 0.88 | 0.42 | −1.03 |
+| 4 contra 3 | 0.28 | −0.24 | −0.28 | −0.72 | 0.56 | +1.14 |
+
+- No es una temperatura más una corrección chica: la parte proporcional a la identidad explica
+  el 70% de la norma de W, y su factor (0.93) no coincide con el de la temperatura (1/0.60 =
+  1.67).
+- Para decidir entre dos grados usa también los logits de los grados vecinos. Por ejemplo, la
+  decisión 2 contra 0 suma evidencia de z1 y z3: lee el logit como "cuánta enfermedad hay", no
+  como un grado aislado.
+- Los sesgos penalizan el grado 1 frente al 2 (+0.93 a favor del 2) y el 3 frente al 2 (−1.03).
+
+**4. Qué decisiones cambia** (clase más probable, antes y después del Dirichlet):
+
+| | Cambian | Pasan a acierto | Pasan a error | Movimientos principales |
+|---|---:|---:|---:|---|
+| EyePACS val | 136 (3.9%) | 71 | 48 | 3→2 (59), 1→0 (35), 2→0 (18), 1→2 (15) |
+| Messidor-2 | 157 (9.0%) | 67 | 72 | 3→2 (59), 2→0 (40), 1→0 (38), 1→2 (17) |
+| APTOS | 433 (11.8%) | 321 | 39 | 3→2 (381), 3→4 (22) |
+
+| Sensibilidad por grado (sin calibrar → Dirichlet) | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| EyePACS val | 0.97 → 0.98 | 0.27 → 0.18 | 0.64 → 0.71 | 0.67 → 0.45 | 0.55 → 0.61 |
+| Messidor-2 | 0.91 → 0.94 | 0.23 → 0.10 | 0.81 → 0.89 | 0.88 → 0.47 | 0.60 → 0.54 |
+| APTOS | 0.98 → 0.98 | 0.02 → 0.01 | 0.37 → 0.67 | 0.75 → 0.61 | 0.67 → 0.68 |
+
+**Respuesta a la pregunta del tutor.**
+- **Sí aprende dos problemas del modelo original:** que es poco confiado (por eso agudiza) y
+  que asigna de más los grados intermedios raros, 1 y 3, frente a sus vecinos 0 y 2. En APTOS,
+  donde el modelo sobrestimaba mucho el grado 3, eso explica casi toda la mejora: 381 de 433
+  cambios son 3→2, y la accuracy sube de 0.679 a 0.756.
+- **No arregla el error más caro para el QWK, los grados 2 predichos como 0**, que eran el 41%
+  del error cuadrático en EyePACS (`BITACORA_CLASIFICACION.md`). Lo empeora un poco: 0.223 →
+  0.244 en EyePACS y 0.055 → 0.072 en Messidor-2. El calibrador optimiza la verosimilitud, y
+  eso favorece a los grados frecuentes.
+- **Calibrar no es decidir:** tomar la clase más probable después de calibrar baja la
+  sensibilidad de los grados 1 y 3 (3: 0.88 → 0.47 en Messidor-2). Para decidir hay que usar
+  las probabilidades calibradas con una regla de costo (Bayes, sección C), no el argmax.
+
+Límites: un solo calibrador, ajustado en EyePACS val; sin IC (es descriptivo); APTOS y
+Messidor-2 ya se usaron muchas veces en este trabajo.
+
+**Mapas de explicabilidad antes y después de calibrar (2026-12-18; respuesta analítica, sin
+experimento).** Todos los mapas de `XAI_EVALUACION.md` se calcularon sobre el modelo sin calibrar
+(`best.pt`), a partir del logit del grado explicado (`src/xai/gradcam.py`, `src/xai/deform_cam.py`).
+Cada mapa se normaliza a máximo 1. El calibrador Dirichlet reemplaza el logit z_c por
+z'_c = Σ_j W_cj z_j + b_c, así que lo que pasa con cada método se puede deducir de la fórmula:
+
+- **Con temperatura sola** (z / T), HiResCAM, Integrated Gradients y Deform-CAM dan el mismo mapa,
+  porque multiplicar por 1/T se cancela al normalizar. Grad-CAM++ no: sus pesos usan el gradiente
+  al cuadrado y al cubo, y un factor de escala no se cancela del todo.
+- **Con el Dirichlet**, el mapa de un grado pasa a mezclar los mapas de todos los grados, con los
+  pesos de su fila de W. El sesgo b no cambia nada.
+  - Integrated Gradients es lineal en la salida: el mapa calibrado del grado c es exactamente
+    Σ_j W_cj · IG_j.
+  - En HiResCAM y en la parte CAM de Deform-CAM vale lo mismo antes del recorte en cero
+    (`relu`). La densidad de atención de Deform-CAM no depende del grado, así que no cambia.
+  - Grad-CAM++ no es lineal: habría que recalcularlo.
+- **Qué implica, leyendo W (punto 3):** el mapa de "2 contra 0" sumaría la evidencia de los
+  grados 1 y 3 y restaría la del 0. En los grados intermedios, el mapa calibrado mostraría más
+  "cuánta enfermedad hay" y menos un grado aislado.
+- **Cambia además qué grado se explica** en las fotos donde cambia la decisión (punto 4): 3.9%
+  en EyePACS val, 9.0% en Messidor-2 y 11.8% en APTOS.
+- No se midió cuánto cambian los mapas en la práctica, ni si eso cambia la localización o la
+  fidelidad. Se puede hacer sin entrenar, con los mismos evaluadores, si hiciera falta para la
+  tesis.
