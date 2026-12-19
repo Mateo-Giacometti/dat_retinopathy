@@ -809,6 +809,146 @@ vistas de la CV de 5 (`seg_v2_mix_cv{k}`). No se entrena nada ni se usa el test.
     filtro de candidatos en dos etapas sin mejora (E3).
   - Validar las marcas de DDR exigiría un lector experto, y eso está fuera del alcance actual.
 
+### Error encontrado en la v1: el DAT "inicializado desde el clasificador" arrancó al azar (2026-12-18)
+
+- El checkpoint del clasificador (`dat_tiny_512/best.pt`) guarda los pesos con el prefijo
+  `backbone.`. `DATExtractor` los cargaba con `strict=False` sin quitar el prefijo, así que no
+  cargaba ninguno y no avisaba (0 de 219 nombres coinciden).
+- Comprobación sobre el checkpoint guardado `seg_dat_clasinit/best.pt`: la similitud coseno del
+  primer filtro (`patch_proj.0`) con el clasificador es 0.011, y con ImageNet 0.009. El DAT
+  inicializado con ImageNet en la v1 (`seg_dat_patch`) da 0.998: ese sí cargó.
+- **Consecuencia.** La conclusión de `PLAN_JOINT_DAT.md` ("la inicialización fundus-específica
+  no aporta", 0.379 contra 0.377) en realidad comparó pesos al azar contra ImageNet. No dice
+  nada sobre el clasificador. Con autorización del autor, se agregó una nota de corrección
+  debajo de esa conclusión (2026-12-18), sin borrar el texto original.
+
+### SD — El DAT del clasificador como encoder del segmentador (escrito el 2026-12-18, 20:00, antes de correrlo)
+
+Origen: decisión del usuario. La segmentación debe usar como backbone el mismo DAT de la
+clasificación, eje de la tesis. Contexto y literatura en `docs/LITERATURA_SEG_DAT.md`.
+
+- **Cambio sobre E2: solo el encoder.**
+  - Es el DAT-Tiny del clasificador, `checkpoints/dat_tiny_512/best.pt` (QWK 0.824 en EyePACS
+    val), con todos sus pesos salvo la cabeza de clasificación. Incluye las tablas de posición
+    relativa, por eso se usa `img_size` 512 y ventana 8, igual que al clasificar.
+  - El encoder se ajusta para segmentar (no se congela). El clasificador no se toca.
+  - Decoder HR-FPN de 128 canales. El resto es idéntico a E2: retina a 2048 px, parches de 512,
+    batch 2, FocalDice, EMA 0.999, bf16, aumentos, AdamW, coseno sobre 20 épocas.
+  - Config: `configs/seg_v2_sd.yaml`.
+- **Carga verificada antes de entrenar:** se cargan todos los pesos del encoder; falta solo
+  `cls_head`. El cargador ahora quita el prefijo y falla si carga menos del 90%.
+  *[Corrección del 19/12: el umbral implementado es 85%. Con 90% fallaría la carga de ImageNet,
+  que carga 195 de 217 (0.899). No afecta a SD, que carga los 217.]*
+- **Costo medido** (RTX 4060, batch 2, parches de 512): 170 ms por paso y 2.5 GB de pico,
+  contra 80 ms y 1.6 GB de E2.
+- **Piloto de tasa de aprendizaje.**
+  - Dos valores: 1e-4 (la de E2) y 3e-4 (la del DAT en la v1).
+  - Se entrena en `seg_v2_train` hasta la época 10 de 20, el mismo régimen que la CV, y se evalúa
+    `final.pt` en `seg_v2_val` con TTA.
+  - Se elige la mayor AUPR media en DDR + IDRiD; con empate exacto, 1e-4.
+  - La elección es automática y no usa la CV ni el test.
+- **Comparación primaria.**
+  - La misma CV de 5 que EL: semilla 42, época fija 10.
+  - SD − E2 en AUPR media sobre las 435 fotos de DDR + IDRiD, con IC 95% por bootstrap pareado
+    por ojo.
+  - El piloto mira las 65 fotos de la val original, así que se informa también el subconjunto
+    sin ellas.
+- **Reglas.**
+  - **Superioridad:** si el IC queda por encima de 0, SD es mejor que E2.
+  - **No inferioridad:** si el límite inferior del IC queda por encima de −0.02, SD no es peor
+    que E2.
+  - Si no se cumple ninguna, SD es inferior o no concluyente, según el IC.
+  - El margen de −0.02 es provisorio. El usuario lo va a acordar con el tutor. Si cambia, se
+    registra como enmienda antes de correr la comparación de la CV.
+- **Secundarias, sin decidir con ellas:** cada lesión (interesa MA), DDR, IDRiD, TJDR-UWF, cada
+  partición y FROC. Después, el ensamble R1 + E2 + SD contra R1 + E2.
+- **Test.** No se usa. Si SD pasara a ser el sistema final de segmentación, haría falta un
+  segundo uso del test, a decidir con el tutor (ver `LITERATURA_SEG_DAT.md`, §3).
+
+**Resultado (corrida del 18/12 20:02 al 19/12 05:38; `scripts/run_sd.sh`).**
+
+- **Piloto de tasa** (`docs/registro/sd_piloto.json`). AUPR media en `seg_v2_val`: 0.6252 con
+  1e-4 y 0.6024 con 3e-4. Se eligió 1e-4 por la regla, la misma tasa que E2.
+- **Controles.** Los 5 modelos de la CV cargaron los 217 pesos del clasificador y terminaron
+  las 10 épocas sin errores (pérdida final 0.125 a 0.132; E2 terminaba en 0.144 a 0.153 con la
+  misma pérdida). El clasificador se entrenó solo con EyePACS
+  (`checkpoints/dat_tiny_512/dat_tiny_512.yaml`), así que no vio ninguna foto ni máscara de
+  DDR o IDRiD.
+
+Comparación primaria y secundarias (`docs/registro/cv5_SD_vs_E2.json`):
+
+| AUPR, SD − E2 | n | MA | HE | EX | SE | **Media** |
+|---|---:|---:|---:|---:|---:|---:|
+| **DDR + IDRiD (primaria)** | 435 | +0.038 [+0.027, +0.050] | +0.078 [+0.028, +0.134] | +0.045 [+0.030, +0.061] | +0.017 [−0.015, +0.054] | **+0.045 [+0.029, +0.061]** |
+| Sin las 65 de la val original | 370 | +0.041 | +0.068 | +0.050 | +0.016 | +0.044 [+0.025, +0.063] |
+| DDR | 381 | +0.032 | +0.106 | +0.068 | +0.027 | +0.058 [+0.033, +0.084] |
+| IDRiD | 54 | +0.056 | +0.040 | +0.032 | +0.007 | +0.034 [+0.018, +0.048] |
+| TJDR-UWF | 237 | −0.001 | +0.067 [+0.008, +0.131] | +0.026 | −0.032 | +0.015 [−0.020, +0.060] |
+
+- AUPR absolutas en DDR + IDRiD, E2 → SD:
+  - MA 0.364 → 0.402
+  - HE 0.545 → 0.623
+  - EX 0.729 → 0.774
+  - SE 0.604 → 0.621
+  - **Media 0.5605 → 0.6051**
+- En DDR, MA pasa de 0.291 a 0.323.
+- Por partición (E2 → SD): 0.600 → 0.617, 0.513 → 0.582, 0.501 → 0.574, 0.589 → 0.623,
+  0.617 → 0.638. Sube en las cinco.
+- FROC, sensibilidad media de 1 a 8 FP por imagen: +0.038 [+0.021, +0.055].
+  - MA +0.035 [+0.022, +0.045], de 0.394 a 0.429.
+  - HE +0.029 y SE +0.098, con IC por encima de 0.
+  - EX −0.011 [−0.041, +0.024]: cruza 0.
+
+**Decisión según la regla: superioridad.** El IC de la primaria queda entero por encima de 0.
+La regla de no inferioridad, con su margen provisorio, no hizo falta.
+
+**Comparación exploratoria, no registrada antes de correr: SD solo contra el sistema actual
+R1 + E2** (`docs/registro/cv5_SD_vs_R1E2_exploratorio.json`). No decide nada.
+- Media +0.036 [+0.021, +0.052]: de 0.569 a 0.605. MA +0.032 [+0.018, +0.046].
+- Sube en las cinco particiones; en la 4 casi empata (0.635 → 0.638).
+- En TJDR-UWF, en cambio, SD queda debajo en MA: −0.085 [−0.154, −0.024]. La media da −0.015
+  [−0.052, +0.030].
+
+**Secundaria registrada: ensamble R1 + E2 + SD contra R1 + E2** (19/12, 05:41 a 08:04;
+`scripts/run_sd_ens.sh` → `docs/registro/cv5_mix3_vs_mix.json`). Promedia las probabilidades
+de los tres modelos de cada partición sobre sus fotos no vistas.
+
+| AUPR, R1 + E2 + SD − R1 + E2 | n | MA | HE | EX | SE | **Media** |
+|---|---:|---:|---:|---:|---:|---:|
+| DDR + IDRiD | 435 | +0.031 [+0.025, +0.037] | +0.064 [+0.039, +0.089] | +0.030 [+0.022, +0.041] | +0.044 [+0.030, +0.060] | **+0.042 [+0.034, +0.050]** |
+| Sin las 65 de la val original | 370 | +0.032 | +0.059 | +0.032 | +0.043 | +0.042 [+0.033, +0.051] |
+| DDR | 381 | +0.022 | +0.067 | +0.053 | +0.064 | +0.051 [+0.039, +0.063] |
+| IDRiD | 54 | +0.041 | +0.060 | +0.015 | +0.027 | +0.036 [+0.026, +0.043] |
+| TJDR-UWF | 237 | −0.007 [−0.028, +0.015] | +0.078 | +0.073 | +0.012 | +0.039 [+0.022, +0.058] |
+
+- **AUPR media en DDR + IDRiD:** 0.569 con R1 + E2 y 0.611 con el ensamble. MA pasa de 0.370
+  a 0.401.
+- **Por partición** (R1 + E2 → R1 + E2 + SD): 0.586 → 0.625, 0.552 → 0.595, 0.517 → 0.564,
+  0.588 → 0.632, 0.635 → 0.658. Sube en las cinco.
+- **TJDR-UWF.** A diferencia de SD solo, el ensamble mejora la media (+0.039). En MA queda
+  igual: el IC cruza 0.
+- **Contra SD solo**, sin IC: 0.611 contra 0.605. Sumar R1 y E2 a SD agrega poco en DDR +
+  IDRiD.
+- **Límite.** El ensamble tiene tres modelos y la referencia dos, así que parte de la ganancia
+  puede venir solo de promediar más modelos. No hay FROC del ensamble: no estaba en el plan.
+
+**Lectura.**
+- Con el DAT del clasificador como encoder, el segmentador mejora en todas las lesiones salvo
+  SE, donde el IC cruza 0. También mejora en MA, la que peor funciona.
+- **No se puede atribuir la mejora al entrenamiento de clasificación.** SD cambia a la vez la
+  arquitectura (DAT de 29.6M parámetros contra EfficientNet-B2 de 8.2M) y la inicialización.
+  Para separarlas falta el brazo SD1: el mismo DAT con pesos de ImageNet.
+- Va en contra de lo que mostraba la v1 (DAT 0.35 contra EfficientNet 0.43 en test), pero
+  aquella comparación usaba parches de 256 y otra receta. Además, el DAT "desde el
+  clasificador" de la v1 arrancó al azar (ver la sección anterior).
+- La tasa se eligió mirando las 65 fotos de la val original, que también están en la CV. Sin
+  ellas la diferencia es la misma (+0.044).
+- En TJDR-UWF, una base externa de otro tipo de cámara, la mejora es más chica y solo HE tiene
+  IC fuera de 0.
+- Es validación técnica retrospectiva. No dice nada sobre utilidad clínica.
+- **El test no se usó.** El sistema final sigue siendo R1 + E2, con su único uso del test el
+  18/12. Que SD pase a ser el sistema final exige decidir con el tutor un segundo uso del test.
+
 ## 5. Etiquetas de IDRiD en explicabilidad (2026-12-17)
 
 **Problema.** Las evaluaciones de explicabilidad usan las 81 fotos de la parte
@@ -936,6 +1076,10 @@ python scripts/fig_elastic_seg_v2.py
 bash scripts/run_cv5_el.sh  # EL: 5 modelos + compare_cv5_variante.py -> cv5_EL_vs_E2.json
 python scripts/diag_ma_cv5.py --out docs/registro/diag_ma_cv5.json
 python scripts/fig_ma_no_vistas.py --n 8 --out docs/registro/figs/ma_no_vistas.png
+bash scripts/run_sd.sh  # SD: piloto de tasa (1e-4 / 3e-4) -> configs/seg_v2_sd.yaml -> CV de 5 -> cv5_SD_vs_E2.json
+bash scripts/run_sd_ens.sh  # secundario: ensamble R1 + E2 + SD contra R1 + E2 -> cv5_mix3_vs_mix.json
+python scripts/compare_cv5_variante.py --ref 'seg_v2_mix_cv{}' --var 'seg_v2_sd_cv{}_s42' --froc \
+  --out docs/registro/cv5_SD_vs_R1E2_exploratorio.json
 python scripts/match_idrid_labels.py --out docs/registro/idrid_etiquetas_por_contenido.csv
 python scripts/recalc_xai_idrid.py
 python scripts/prepare_idrid.py --labels-only

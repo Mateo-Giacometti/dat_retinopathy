@@ -6,6 +6,19 @@ Probar si un **único backbone DAT compartido**, entrenado a la vez en EyePACS (
 ## Por qué el transfer no alcanzó (Fase 1)
 `seg_dat_clasinit` (backbone init desde `dat_tiny_512/best.pt`, QWK 0.824) dio **mDice 0.379** vs **0.377** con ImageNet — empate. La inicialización fundus-específica no aporta para segmentación de parches. El cuello no es el pretrain, es la falta de entrenamiento conjunto.
 
+> **Corrección (2026-12-18).** Esta conclusión no vale. `seg_dat_clasinit` no arrancó desde el
+> clasificador: arrancó con pesos al azar. El checkpoint `dat_tiny_512/best.pt` guarda los pesos
+> con el prefijo `backbone.`, y `DATExtractor` los cargaba con `strict=False` sin quitarlo, así que
+> no cargó ninguno y no dio error. Comprobado sobre el checkpoint guardado
+> (`seg_dat_clasinit/best.pt`): la similitud coseno del primer filtro (`patch_proj.0`) es 0.011 con
+> el clasificador y 0.009 con ImageNet. En `seg_dat_patch`, que sí cargó ImageNet, da 0.998.
+> Por lo tanto, 0.379 contra 0.377 compara pesos al azar contra ImageNet y no dice nada sobre
+> arrancar desde el clasificador. Tampoco sostiene que "el cuello no es el pretrain". El cargador
+> se corrigió (`load_dat_weights` en `src/models/segmenter.py`, que falla si carga menos del 85%
+> de los pesos), y el experimento se repite en la v2 como SD (ver `docs/BITACORA_SEG_V2.md`,
+> secciones "Error encontrado en la v1" y "SD"). El texto original queda arriba sin cambios para
+> que se pueda auditar.
+
 ## Diseño del joint (Fase 2)
 
 ### Modelo

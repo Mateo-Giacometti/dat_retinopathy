@@ -35,7 +35,8 @@ R = 40  # medio lado del recorte, en pixeles de la foto
 def load_model(path):
     ck = torch.load(path, map_location='cpu', weights_only=False)
     c = ck['config']['model']
-    m = Segmenter(encoder=c['encoder'], decoder=c['decoder'], n_classes=5, fpn_channels=c['fpn_channels'])
+    m = Segmenter(encoder=c['encoder'], decoder=c['decoder'], n_classes=5, fpn_channels=c['fpn_channels'],
+                  dat_img_size=c.get('dat_img_size', 256))
     m.load_state_dict(ck['model'])
     return m.to(DEV).eval(), ck["config"]["data"].get("fov_size")
 

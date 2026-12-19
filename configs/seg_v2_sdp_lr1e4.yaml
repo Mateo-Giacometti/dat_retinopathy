@@ -1,0 +1,33 @@
+# SD, piloto de tasa de aprendizaje (BITACORA_SEG_V2.md, "SD"): E2 con el encoder DAT-Tiny
+# del clasificador. Epoca fija 10 de 20 (mismo regimen que la CV), sin mirar val al entrenar;
+# despues se evalua final.pt en seg_v2_val y se elige la tasa con mayor AUPR media.
+run_name: seg_v2_sdp_lr1e4
+seed: 42
+data:
+  train_csv: configs/splits/seg_v2_train.csv
+  val_csv: configs/splits/seg_v2_val.csv
+  patch_size: 512
+  patches_per_image: 8
+  lesion_prob: 0.70
+  num_workers: 12
+  fov_size: 2048
+model:
+  encoder: dat_tiny
+  decoder: hrfpn
+  fpn_channels: 128
+  dat_pretrained: checkpoints/dat_tiny_512/best.pt   # el DAT del clasificador (QWK 0.824)
+  dat_img_size: 512                                  # el mismo con que se entreno el clasificador
+train:
+  epochs: 20
+  stop_epoch: 10
+  sin_val: true
+  batch_size: 2
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  dice_weight: 0.6
+  focal_weight: 0.4
+  focal_gamma: 2.0
+  val_stride: 384
+  early_stop_patience: 20
+  ema_decay: 0.999

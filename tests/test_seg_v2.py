@@ -209,5 +209,44 @@ class Perdida(unittest.TestCase):
         self.assertLess(float(new(f, y)), 0.01)  # solo cuenta el fondo perdido
 
 
+CLS = Path(__file__).resolve().parents[1] / 'checkpoints/dat_tiny_512/best.pt'
+IMN = Path(__file__).resolve().parents[1] / 'checkpoints/pretrained/dat_tiny_in1k_224.pth'
+
+
+@unittest.skipUnless(CLS.exists() and IMN.exists(), 'faltan los pesos del DAT')
+class EncoderDAT(unittest.TestCase):
+    """SD: el encoder del segmentador arranca del DAT del clasificador (BITACORA_SEG_V2.md)."""
+
+    def test_carga_el_clasificador_completo(self):
+        from src.models.segmenter import Segmenter
+        m = Segmenter(encoder='dat_tiny', decoder='hrfpn', dat_pretrained=str(CLS), dat_img_size=512)
+        own = m.encoder.backbone.state_dict()
+        self.assertEqual(m.encoder.n_loaded, sum(1 for k in own if 'cls_head' not in k))
+        sd = torch.load(CLS, map_location='cpu', weights_only=False)['model']
+        for k in ('patch_proj.0.weight', 'stages.2.attns.1.rpe_table', 'stages.3.mlps.1.linear1.0.weight'):
+            if k in own:
+                self.assertTrue(torch.equal(own[k], sd['backbone.' + k]), k)
+        self.assertTrue(torch.equal(own['patch_proj.0.weight'], sd['backbone.patch_proj.0.weight']))
+
+    def test_imagenet_igual_que_antes(self):
+        """ImageNet (224, ventana 7) a 256: los mismos 195 pesos que el criterio anterior por nombre."""
+        from src.models.segmenter import DATExtractor
+        self.assertEqual(DATExtractor(pretrained_path=str(IMN)).n_loaded, 195)
+
+    def test_falla_si_no_carga(self):
+        from src.models.segmenter import DATExtractor
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'otro.pt'
+            torch.save({'model': {'x.weight': torch.zeros(1)}}, f)
+            with self.assertRaises(RuntimeError):
+                DATExtractor(pretrained_path=str(f))
+
+    def test_salida_parche_512(self):
+        from src.models.segmenter import Segmenter
+        m = Segmenter(encoder='dat_tiny', decoder='hrfpn', dat_img_size=512).eval()
+        with torch.no_grad():
+            self.assertEqual(tuple(m(torch.zeros(1, 3, 512, 512)).shape), (1, 5, 512, 512))
+
+
 if __name__ == '__main__':
     unittest.main()

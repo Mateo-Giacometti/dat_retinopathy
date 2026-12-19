@@ -74,7 +74,10 @@ def main():
                         d['lesion_prob'], seed, d.get('scale_aug'), d.get('fov_size'),
                         d.get('elastic'))
     model = Segmenter(encoder=m['encoder'], decoder=m['decoder'], n_classes=5,
-                      fpn_channels=m['fpn_channels']).cuda()
+                      fpn_channels=m['fpn_channels'], dat_pretrained=m.get('dat_pretrained'),
+                      dat_img_size=m.get('dat_img_size', 256)).cuda()
+    if m['encoder'] == 'dat_tiny':
+        print(f"DAT: {model.encoder.n_loaded} pesos cargados de {m.get('dat_pretrained')}", flush=True)
     crit = FocalDiceLoss(gamma=t['focal_gamma'], dice_weight=t['dice_weight'],
                          focal_weight=t['focal_weight'], n_classes=5,
                          skip_absent=t.get('dice_skip_absent', False))

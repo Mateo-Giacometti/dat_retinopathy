@@ -94,7 +94,7 @@ def main():
         ck = torch.load(f, map_location='cpu', weights_only=False)
         c = ck['config']['model']
         model = Segmenter(encoder=c['encoder'], decoder=c['decoder'], n_classes=5,
-                          fpn_channels=c['fpn_channels'])
+                          fpn_channels=c['fpn_channels'], dat_img_size=c.get('dat_img_size', 256))
         model.load_state_dict(ck['model'])
         M.append(model.cuda().eval())
         ep.append(ck['epoch'] + 1)

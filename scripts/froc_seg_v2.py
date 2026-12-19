@@ -54,7 +54,7 @@ def run_counts(run, items):
     ck = torch.load(ROOT / pj['checkpoint'], map_location='cpu', weights_only=False)
     c = ck['config']['model']
     model = Segmenter(encoder=c['encoder'], decoder=c['decoder'], n_classes=5,
-                      fpn_channels=c['fpn_channels'])
+                      fpn_channels=c['fpn_channels'], dat_img_size=c.get('dat_img_size', 256))
     model.load_state_dict(ck['model'])
     model.cuda().eval()
     kw = {k: pj.get(k) for k in ('patch', 'stride', 'tta', 'size')}

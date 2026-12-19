@@ -14,6 +14,30 @@ import torch.nn.functional as F
 from .fpn import FPNHead, HRFPNHead, FeatureHooks
 
 
+def load_dat_weights(backbone, path, min_frac=0.85):
+    """Carga pesos de DAT (ImageNet o el clasificador) en el backbone; devuelve cuantos cargo.
+
+    El checkpoint del clasificador guarda los pesos con prefijo 'backbone.': se quita. Se saltea
+    cls_head y todo tensor de forma distinta (tablas de posicion que dependen de img_size y de la
+    ventana: ImageNet 224 / ventana 7 no coincide con 256 / ventana 8). Antes, con strict=False y
+    sin quitar el prefijo, los pesos del clasificador no se cargaban y no avisaba (ver
+    BITACORA_SEG_V2.md): ahora falla si carga menos de min_frac de los pesos del backbone.
+    """
+    sd = torch.load(path, map_location='cpu', weights_only=False)
+    if isinstance(sd, dict) and 'model' in sd:
+        sd = sd['model']
+    if any(k.startswith('backbone.') for k in sd):
+        sd = {k[len('backbone.'):]: v for k, v in sd.items() if k.startswith('backbone.')}
+    own = backbone.state_dict()
+    ok = {k: v for k, v in sd.items()
+          if 'cls_head' not in k and k in own and own[k].shape == v.shape}
+    backbone.load_state_dict(ok, strict=False)
+    total = sum(1 for k in own if 'cls_head' not in k)
+    if len(ok) < min_frac * total:
+        raise RuntimeError(f'{path}: solo {len(ok)} de {total} pesos del DAT coinciden')
+    return len(ok)
+
+
 class DATExtractor(nn.Module):
     """Wrapper DAT-Tiny que expone 4 feature maps via hooks."""
 
@@ -32,17 +56,9 @@ class DATExtractor(nn.Module):
             strides=[-1, -1, 1, 1], offset_range_factor=[-1, -1, 2, 2],
             drop_path_rate=0.2,
         )
+        self.n_loaded = 0
         if pretrained_path:
-            sd = torch.load(pretrained_path, map_location='cpu', weights_only=False)
-            if isinstance(sd, dict) and 'model' in sd:
-                sd = sd['model']
-            # filtrar cls_head y tablas de posicion dependientes de window_size
-            # (window 7→8 cambia relative_position_bias_table de 169→225 filas)
-            skip = ('cls_head', 'relative_position_bias_table',
-                    'relative_position_index', 'rpe_table', 'attn_mask')
-            sd = {k: v for k, v in sd.items()
-                  if not any(s in k for s in skip)}
-            self.backbone.load_state_dict(sd, strict=False)
+            self.n_loaded = load_dat_weights(self.backbone, pretrained_path)
         self.hooks = FeatureHooks(self.backbone)
         self.out_channels = (96, 192, 384, 768)
 
@@ -78,15 +94,16 @@ class Segmenter(nn.Module):
         encoder: 'dat_tiny' | 'efficientnet_b2'
         n_classes: 5 (bg, MA, HE, EX, SE) | 2 (bg vs lesion)
         fpn_channels: ancho del FPN
-        dat_pretrained: path a pesos ImageNet del DAT (solo si encoder=dat_tiny)
+        dat_pretrained: pesos del DAT (ImageNet o el clasificador; solo si encoder=dat_tiny)
+        dat_img_size: img_size del DAT; fija la forma de las tablas de posicion (512 = clasificador)
     """
 
     def __init__(self, encoder: str = 'dat_tiny', n_classes: int = 5,
                  fpn_channels: int = 128, dat_pretrained: str = None,
-                 decoder: str = 'fpn'):
+                 decoder: str = 'fpn', dat_img_size: int = 256):
         super().__init__()
         if encoder == 'dat_tiny':
-            self.encoder = DATExtractor(pretrained_path=dat_pretrained)
+            self.encoder = DATExtractor(pretrained_path=dat_pretrained, img_size=dat_img_size)
         elif encoder.startswith('efficientnet_'):
             self.encoder = EffNetExtractor(model_name=encoder, pretrained=True)
         else:

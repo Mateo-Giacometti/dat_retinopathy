@@ -24,7 +24,8 @@ from src.seg_metrics import image_hist, predict  # noqa: E402
 def load_model(path):
     ck = torch.load(path, map_location='cpu', weights_only=False)
     c = ck['config']['model']
-    m = Segmenter(encoder=c['encoder'], decoder=c['decoder'], n_classes=5, fpn_channels=c['fpn_channels'])
+    m = Segmenter(encoder=c['encoder'], decoder=c['decoder'], n_classes=5, fpn_channels=c['fpn_channels'],
+                  dat_img_size=c.get('dat_img_size', 256))
     m.load_state_dict(ck['model'])
     return m.cuda().eval(), ck['config']['data'].get('fov_size')
 

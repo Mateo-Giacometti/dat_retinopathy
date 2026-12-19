@@ -1,0 +1,20 @@
+{
+ "regla": "mayor AUPR media DDR+IDRiD en seg_v2_val (65 fotos), final.pt epoca 10; empate: 1e-4",
+ "AUPR_val": {
+  "1e4": {
+   "MA": 0.3797,
+   "HE": 0.6662,
+   "EX": 0.8484,
+   "SE": 0.6065,
+   "media": 0.6252
+  },
+  "3e4": {
+   "MA": 0.3582,
+   "HE": 0.6404,
+   "EX": 0.8295,
+   "SE": 0.5813,
+   "media": 0.6024
+  }
+ },
+ "elegida": "1e4"
+}
